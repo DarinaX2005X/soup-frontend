@@ -16,12 +16,15 @@
 //   8. back on the list (the back button, "All projects"), the page is where it was left and
 //      the card just left is in view: the cards are laid out before the page is scrolled;
 //   9. Escape closes the filters panel when focus is not in it (Safari does not focus a
-//      button it clicks).
+//      button it clicks);
+//  10. in WebKit, theme changes with the address changing while they grow, then resizes,
+//      never take the tab down (a theme change ended early under a new screen did, in about
+//      one tab in three, so the test runs eight).
 // Any uncaught error on any page fails the test it happened in. Chromium reports an unhandled
 // promise rejection the same way (Playwright's "pageerror"), so a failed render that nobody
 // awaits fails too.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { chromium, type Browser, type Page } from 'playwright';
+import { chromium, webkit, type Browser, type Page } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
 import { installProbe } from '../../scripts/sweep-probe.mjs';
 
@@ -380,4 +383,41 @@ describe('the site in a browser', () => {
     expect(await page.locator('.home-more').getAttribute('aria-expanded')).toBe('false');
     await page.context().close();
   });
+
+  it('10. survives theme changes during navigation, then resizes, in WebKit', async () => {
+    const engine = await webkit.launch();
+    try {
+      let crashes = 0;
+      for (let tab = 0; tab < 8; tab++) {
+        const page = await engine.newPage({ viewport: { width: 768, height: 1000 } });
+        await page.route('**/site.json', (route) => route.fulfill({ json: DATA }));
+        let crashed = false;
+        page.on('crash', () => (crashed = true));
+        page.on('pageerror', (error) => pageErrors.push(error.message));
+        await page.goto(base);
+        await page.waitForFunction(() => document.documentElement.dataset.state === 'ready');
+        try {
+          for (let i = 0; i < 6; i++) {
+            await page.locator('.site-header__theme > button').click();
+            await page.locator('.menu__item').nth([1, 2, 0][i % 3]).click();
+            await setHash(page, i % 2 ? '#/' : `#/projects/p-${i}`);
+            await page.waitForTimeout(60 + i * 40);
+          }
+          await page.waitForTimeout(1200);
+          for (let i = 0; i < 12 && !crashed; i++) {
+            const width = [360, 1024, 1440, 768][i % 4];
+            await page.setViewportSize({ width, height: 900 });
+            await page.waitForTimeout(250);
+          }
+        } catch {
+          // a crashed tab stops answering; counted below
+        }
+        if (crashed) crashes++;
+        await page.close().catch(() => {});
+      }
+      expect(crashes, 'WebKit tabs that crashed').toBe(0);
+    } finally {
+      await engine.close();
+    }
+  }, 180_000);
 });

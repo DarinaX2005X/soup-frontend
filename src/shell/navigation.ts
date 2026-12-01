@@ -13,7 +13,6 @@
 // nothing can pile up when addresses change quickly one after another.
 
 import { homeHref, parseHash, projectHref } from '../router';
-import { cancelFront } from './pixelFront';
 
 /** The link the visitor followed: its href, and which of the links with that href it was. */
 interface Via {
@@ -159,11 +158,13 @@ export function wireSkipLink(link: HTMLAnchorElement, app: HTMLElement): void {
 }
 
 /**
- * Draws the next screen at once. A theme change still growing from its button is ended
- * first, so the new screen is never drawn under an old snapshot.
+ * Draws the next screen at once. A theme change still growing from its button goes on: the
+ * new state it grows is the live page, so the new screen comes in with it, and the old snapshot
+ * outside the front is gone when the front has crossed the window (under a second). It is not
+ * ended early: WebKit's tab crashes on a later resize when a change is skipped while the page
+ * is replaced under it.
  */
 export function changeScreen(update: () => void): void {
-  cancelFront();
   update();
   const main = document.querySelector<HTMLElement>('#app > main');
   if (!main) return;
