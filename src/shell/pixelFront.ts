@@ -1,8 +1,7 @@
 // A pixel front: the new state of the page grows out of one point as a front of squares, the
 // way the living field draws light. Inside the front the page is already new, at the front the
 // new page comes in as squares that grow cell by cell, beyond it the old page still stands.
-// Nothing passes through an in-between colour. Used for the theme (from the theme button) and
-// for moving between screens (from what was clicked).
+// Nothing passes through an in-between colour. Used for the theme, from the theme button.
 //
 // Works on a view transition: the old snapshot stands still (CSS in shell.css sets that for
 // [data-transition]), and the new one is clipped to the front, which this module moves each
@@ -62,7 +61,7 @@ export interface FrontOptions {
 
 // The change running now, if any. Only one runs at a time: a view transition started over an
 // unfinished one can take the whole tab down in Chromium, so a new change while one runs is
-// drawn at once instead (see navigation.ts and theme.ts).
+// drawn at once instead (see theme.ts).
 let active: { transition: ViewTransition; cancel(): void } | null = null;
 
 /** True while a change is on screen, from its start until its transition has finished. */
@@ -97,6 +96,9 @@ export function startFront(kind: string, update: () => void, options: FrontOptio
   const transition = document.startViewTransition(update);
   let frame = 0;
   let cancelled = false;
+  // The clip animation lives on <html> and would outlast its transition (fill: both), so the
+  // next change would start with this one's clip on its snapshot. It ends with its change.
+  let animation: Animation | null = null;
   const self = {
     transition,
     cancel() {
@@ -109,7 +111,10 @@ export function startFront(kind: string, update: () => void, options: FrontOptio
   transition.finished
     .catch(() => {})
     .finally(() => {
+      cancelled = true;
       cancelAnimationFrame(frame);
+      animation?.cancel();
+      animation = null;
       if (active !== self) return;
       active = null;
       delete root.dataset.transition;
@@ -125,18 +130,19 @@ export function startFront(kind: string, update: () => void, options: FrontOptio
       // One animation on the new snapshot carries the clip, so each frame touches only that
       // pseudo-element's style, not the page's.
       const clip = (path: string) => [{ clipPath: `path('${path}')` }, { clipPath: `path('${path}')` }];
-      const animation = root.animate(clip('M0 0h0v0z'), {
+      const clipping = root.animate(clip('M0 0h0v0z'), {
         pseudoElement: '::view-transition-new(root)',
         duration: duration + 400,
         fill: 'both',
       });
+      animation = clipping;
       const start = performance.now();
       const step = (now: number) => {
         if (cancelled) return;
         const t = Math.min(1, (now - start) / duration);
         const radius = -band + easeInOut(t) * (far + 2 * band);
         if (t < 1) {
-          (animation.effect as KeyframeEffect).setKeyframes(clip(frontPath(ox, oy, radius, w, hgt, cell)));
+          (clipping.effect as KeyframeEffect).setKeyframes(clip(frontPath(ox, oy, radius, w, hgt, cell)));
           frame = requestAnimationFrame(step);
         } else {
           transition.skipTransition(); // the new page covers everything: drop the snapshots now

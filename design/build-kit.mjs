@@ -18,6 +18,9 @@ const files = [
   'statePictures.ts',
   'pixelField.ts',
   'revealText.ts',
+  'pixelName.ts',
+  'pointerLight.ts',
+  'linkIcons.ts',
   'footerScene.ts',
 ];
 
@@ -43,8 +46,16 @@ const names = [
   'createInstallBlock',
   'pixelBurst',
   'statePictureSVG',
+  'statePictureRows',
   'startPixelField',
-  'revealText',
+  'attachPixelName',
+  'createPixelWordmark',
+  'fitName',
+  'heroFit',
+  'startPointerLight',
+  'linkIconName',
+  'linkIconSVG',
+  'linkTile',
   'createFooterScene',
 ];
 

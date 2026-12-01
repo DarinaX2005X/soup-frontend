@@ -61,6 +61,7 @@
   align-self: flex-start;
   max-width: 100%;
   flex-direction: column;
+  gap: var(--s-2);
   margin-block: var(--s-6) var(--space-heading);
 }
 
@@ -259,6 +260,39 @@
   .home-cards > li {
     grid-column: auto;
   }
+}
+
+/* Only text far longer than a card should hold stops: a summary after eight lines, the
+   audience after three. "Read all" under it (card.ts) opens the rest in place. */
+.home-card__clamp:not(.is-open) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 8;
+  overflow: hidden;
+}
+.home-card__clamp--short:not(.is-open) {
+  -webkit-line-clamp: 3;
+}
+.home-card__more {
+  align-self: flex-start;
+  min-height: var(--s-5);
+  margin-top: calc(-1 * var(--s-2));
+  padding: 0 0 2px;
+  border: 0;
+  background: linear-gradient(90deg, var(--accent) 50%, transparent 0) left bottom / 4px 2px repeat-x;
+  color: var(--ink);
+  font-size: var(--label-size);
+  line-height: var(--label-lh);
+  font-weight: var(--w-strong);
+  transition: color var(--t-hover) var(--ease-out);
+}
+.home-card__tags-more {
+  align-self: center;
+  margin: 0 0 0 var(--s-1);
+}
+.home-card__more:hover {
+  color: var(--accent-ink);
+  background-image: linear-gradient(var(--accent) 0 0);
 }
 
 .home-card__part .link {

@@ -1,10 +1,13 @@
 // One project in the list: what it does, who it is for, and whether it can be used today,
 // readable without opening it. The whole card opens the project page.
 //
-// Every card is the same object on the same grid: one width, a height that follows its own
-// text, and nothing cut off. A project the company wants to stand out (featured) is the same
-// card raised off the page: an accent edge and a hard pixel shadow, the way the site's pixel
-// things are lit. The list puts featured cards first in their group.
+// Every card is the same object on the same grid: one width and a height that follows its
+// own text. The name is never cut. A summary or audience far longer than a card should hold
+// stops after a few lines, and a "Read all" button under it opens the rest in place
+// (syncClamps), so every word can still be read on the home page.
+//
+// A project the company wants to stand out (featured) is the same card raised off the page
+// (.card--featured in the kit). The list puts featured cards first in their group.
 import type { Project } from '../../data';
 import { dataText, h } from '../../dom';
 import { createStatusChip } from '../../kit';
@@ -40,16 +43,61 @@ export function projectCard(p: Project, parent: Project | null): HTMLElement {
           h('p', { class: 'home-card__part t-label t-quiet' }, 'Part of ', parentLink(parent)),
       ),
     ),
-    summary && dataText('p', summary, { class: 'card__summary' }),
-    p.audience && h('p', { class: 'card__audience' }, h('b', {}, 'For '), dataText('span', p.audience)),
+    summary && dataText('p', summary, { class: 'card__summary home-card__clamp' }),
+    p.audience && h('p', { class: 'card__audience home-card__clamp home-card__clamp--short' }, h('b', {}, 'For '), dataText('span', p.audience)),
     (p.category || tags.length > 0) &&
       h(
         'div',
         { class: 'card__foot' },
         p.category && dataText('span', p.category, { class: 'home-card__category t-label t-strong' }),
-        tags.map((tag) => dataText('span', tag, { class: 'tag' })),
+        tagList(tags),
       ),
   );
+}
+
+/**
+ * Puts a "Read all" button under every clamped text in `root` that does not fit its lines,
+ * and takes it away again when the text fits (after a resize, for example). Run after the
+ * cards are on the page.
+ */
+export function syncClamps(root: ParentNode): void {
+  for (const text of root.querySelectorAll<HTMLElement>('.home-card__clamp:not(.is-open)')) {
+    const over = text.scrollHeight > text.clientHeight + 1;
+    const next = text.nextElementSibling;
+    const button = next?.classList.contains('home-card__more') ? next : null;
+    if (over && !button) text.after(readAll(text));
+    if (!over && button) button.remove();
+  }
+}
+
+// A card shows a few tags; the others are one press away, so twelve long tags do not turn
+// the card into a column of plates.
+const TAGS_SHOWN = 4;
+
+function tagList(tags: string[]): HTMLElement[] {
+  const plates = tags.map((tag) => dataText('span', tag, { class: 'tag' }));
+  if (plates.length <= TAGS_SHOWN + 1) return plates;
+  const rest = plates.slice(TAGS_SHOWN);
+  for (const plate of rest) plate.hidden = true;
+  const label = `${rest.length} more tags`;
+  const more = h('button', { class: 'home-card__more home-card__tags-more', type: 'button', 'aria-expanded': 'false' }, label);
+  more.addEventListener('click', () => {
+    const open = more.getAttribute('aria-expanded') !== 'true';
+    for (const plate of rest) plate.hidden = !open;
+    more.setAttribute('aria-expanded', String(open));
+    more.textContent = open ? 'Fewer tags' : label;
+  });
+  return [...plates, more];
+}
+
+function readAll(text: HTMLElement): HTMLButtonElement {
+  const button = h('button', { class: 'home-card__more', type: 'button', 'aria-expanded': 'false' }, 'Read all');
+  button.addEventListener('click', () => {
+    const open = text.classList.toggle('is-open');
+    button.setAttribute('aria-expanded', String(open));
+    button.textContent = open ? 'Show less' : 'Read all';
+  });
+  return button;
 }
 
 function parentLink(parent: Project): HTMLElement {

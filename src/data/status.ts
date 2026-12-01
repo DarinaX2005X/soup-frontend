@@ -38,8 +38,8 @@ export interface StatusGroup {
 export function groupByStatus(projects: Project[]): StatusGroup[] {
   const groups = new Map<string, StatusGroup>();
   for (const project of projects) {
-    const { key, kind, label } = project.status;
-    const groupKey = kind === 'other' ? OTHER_GROUP : key;
+    const { kind, label } = project.status;
+    const groupKey = statusGroupKey(project.status);
     const group = groups.get(groupKey) ?? { key: groupKey, kind, label, projects: [] };
     if (group.label !== label) group.label = 'Other statuses';
     group.projects.push(project);
@@ -49,7 +49,12 @@ export function groupByStatus(projects: Project[]): StatusGroup[] {
 }
 
 /** Key of the one group for every status outside the four the brief names. */
-export const OTHER_GROUP = '\u0000other';
+export const OTHER_GROUP = 'other';
+
+/** The group a status belongs to: its kind for the four of the brief, OTHER_GROUP for the rest. */
+export function statusGroupKey(status: Status): string {
+  return status.kind === 'other' ? OTHER_GROUP : status.key;
+}
 
 export interface StatusCount {
   key: string;

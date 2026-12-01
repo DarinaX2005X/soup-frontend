@@ -297,8 +297,67 @@
     scope.querySelector('[data-hero-tagline]').textContent = company.tagline;
     scope.querySelector('[data-hero-about]').textContent = company.about;
     scope.querySelector('[data-footer-name]').textContent = company.name;
-    scope.querySelectorAll('[data-field-host]').forEach((host) => Kit.startPixelField(host, { companyName: company.name, scope }));
-    setTimeout(() => Kit.revealText(scope.querySelector('[data-hero-name]')), 300);
+    scope.querySelectorAll('[data-field-host]').forEach((host) => Kit.startPixelField(host, { scope }));
+    Kit.attachPixelName(scope.querySelector('[data-hero-name]'), { variant: 'hero', fit: Kit.heroFit });
+
+    // Names of every length and script, as the first screen would set them.
+    const names = scope.querySelector('[data-names]');
+    [
+      ['short', 'Soup'],
+      ['two words', 'Acme Labs'],
+      ['long, 58 characters', 'Northwind Applied Research and Development Cooperative Ltd'],
+      ['right to left', 'مختبرات أكمي للبحث'],
+      ['CJK', 'スープ研究所'],
+      ['Kazakh', 'Сорпа зертханасы'],
+    ].forEach(([label, name]) => {
+      const box = el('div');
+      const h = el('p', 'hero-name', name);
+      h.dir = 'auto';
+      box.append(el('span', 't-label t-quiet', label), h);
+      names.append(box);
+      Kit.attachPixelName(h, { variant: 'hero', fit: Kit.heroFit });
+    });
+
+    // Link tiles: the icon follows the address, then the kind.
+    const tiles = scope.querySelector('[data-link-tiles]');
+    const compact = scope.querySelector('[data-link-tiles-compact]');
+    const tile = (label, href, kind, note) => {
+      const li = el('li');
+      const a = el('a', null, label);
+      a.href = href;
+      li.append(Kit.linkTile(a, { kind, note }));
+      return li;
+    };
+    [
+      ['Get started', 'https://trysoup.dev/docs/getting-started', 'site', 'Website'],
+      ['CLI reference', 'https://trysoup.dev/docs/cli-reference', 'docs', 'Documentation'],
+      ['GitHub', 'https://github.com/MakazhanAlpamys/Soup', 'github', 'Source code'],
+      ['PyPI', 'https://pypi.org/project/soup-cli/', 'download', 'Download'],
+      ['Paper', 'https://trysoup.dev/docs/paper', 'paper', 'Paper'],
+      ['8B run on video', 'https://youtu.be/T1LCErE943E', 'video', 'Video'],
+      ['Product Hunt', 'https://www.producthunt.com/products/soup-cli', 'social', 'Social media'],
+      ['Mirror of the release notes with a very long name that has to wrap', 'https://example.com/o', 'mirror', null],
+    ].forEach(([l, h, k, n]) => tiles.append(tile(l, h, k, n)));
+    [
+      ['team@trysoup.dev', 'mailto:team@trysoup.dev', null, 'Email'],
+      ['GitHub', 'https://github.com/MakazhanAlpamys/Soup', 'github', 'Source code'],
+      ['Discord', 'https://discord.gg/dgd2pJcjwP', 'community', 'Community'],
+      ['Telegram', 'https://t.me/souptasters', 'community', 'Community'],
+      ['YouTube', 'https://www.youtube.com/@SoupCLI', 'video', 'Video'],
+      ['LinkedIn', 'https://www.linkedin.com/company/trysoup', 'social', 'Social media'],
+      ['X', 'https://x.com/trysoup_dev', 'social', 'Social media'],
+      ['Forum', 'https://example.com/community', 'community', 'Community'],
+    ].forEach(([l, h, k, n]) => compact.append(tile(l, h, k, n)));
+
+    // A group of projects with its state picture large in the field beside it.
+    const head = scope.querySelector('[data-group-head]');
+    head.append(html(Kit.statePictureSVG('beta')));
+    const ht = el('div', 'stack');
+    ht.style.gap = 'var(--s-1)';
+    ht.append(el('h3', 't-heading', 'In beta'), el('p', 't-label t-quiet', '2 projects'), el('p', 't-body t-quiet', 'You can try them already, but they are still being tested and may change.'));
+    head.append(ht);
+    const gcards = scope.querySelector('[data-group-cards]');
+    KitData.compact.slice(0, 3).forEach((p) => gcards.append(card(p, false)));
 
     const pics = scope.querySelector('[data-pics]');
     [
@@ -324,13 +383,6 @@
       }),
     );
 
-    const screen = scope.querySelector('[data-transition-screen]');
-    scope.querySelector('[data-transition-mark]').replaceWith(Kit.createProjectMark('soup-zero', 'Soup Zero', { className: 'mark--m' }));
-    scope.querySelector('[data-transition-play]').addEventListener('click', () => {
-      screen.classList.remove('px-dissolve-in');
-      void screen.offsetWidth;
-      screen.classList.add('px-dissolve-in');
-    });
 
     const icons = scope.querySelector('[data-icons]');
     ['copy', 'check', 'search', 'external', 'back', 'close', 'sun', 'moon', 'auto'].forEach((name) => {
@@ -345,5 +397,14 @@
     scope.append(template.content.cloneNode(true));
     root.append(scope);
     fill(scope, theme);
+  });
+  Kit.startPointerLight();
+  // A card shown as the pointer leaves it lit, for the still picture of this page.
+  document.querySelectorAll('.kit-theme').forEach((scope) => {
+    const c = scope.querySelector('[data-cards] .card:not(.card--featured)');
+    if (!c) return;
+    c.style.setProperty('--px-x', '120px');
+    c.style.setProperty('--px-y', '90px');
+    c.setAttribute('data-lit', '');
   });
 })();

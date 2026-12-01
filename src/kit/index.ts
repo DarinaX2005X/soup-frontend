@@ -18,9 +18,16 @@ export type { StatusLike } from './statusChip';
 export { createInstallBlock } from './installBlock';
 export { startPixelField } from './pixelField';
 export type { PixelField, PixelFieldOptions } from './pixelField';
+// Kept until the first screen switches to attachPixelName; then removed with its file.
 export { revealText } from './revealText';
 export type { RevealOptions } from './revealText';
-export { statePictureSVG } from './statePictures';
+export { attachPixelName, createPixelWordmark, fitName, heroFit } from './pixelName';
+export type { PixelName, PixelNameOptions, FitOptions } from './pixelName';
+export { startPointerLight } from './pointerLight';
+export type { PointerLight } from './pointerLight';
+export { linkIconName, linkIconSVG, linkTile } from './linkIcons';
+export type { LinkIconName, LinkTileOptions } from './linkIcons';
+export { statePictureSVG, statePictureRows } from './statePictures';
 export type { PictureKind, PictureOptions } from './statePictures';
 export { pixelBurst } from './pixelBurst';
 export type { BurstOptions } from './pixelBurst';

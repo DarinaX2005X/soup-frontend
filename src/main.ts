@@ -40,6 +40,8 @@ function pageTitle(title: string, companyName: string): string {
 }
 
 function show(view: View, companyName: string): void {
+  document.getElementById('loading')?.remove();
+  app.hidden = false;
   app.replaceChildren(view.content);
   document.title = pageTitle(view.title, companyName);
 }
@@ -62,34 +64,24 @@ function startSite(site: Site): void {
   startField(company.name);
   watchNavigation();
 
-  let shownProject: string | null = null;
   let firstRender = true;
-  // Every route change gets a number. A change that is drawn later than a newer one (inside
-  // a screen change that was still waiting for its turn) draws nothing.
-  let latest = 0;
   startRouter((route) => {
     const view = renderRoute(site, route);
-    const projectId = route.name === 'project' && findProject(site, route.id) ? route.id : null;
-    const mine = ++latest;
     const draw = () => {
-      if (mine !== latest) return false;
       show(view, company.name);
       header.setHome(route.name === 'home');
-      return true;
     };
-
     if (firstRender) {
       draw();
       firstRender = false;
-    } else {
-      const arrival = takeArrival();
-      changeScreen(() => {
-        if (!draw()) return;
-        settle(arrival, app);
-        field?.redraw();
-      }, shownProject, projectId);
+      return;
     }
-    shownProject = projectId;
+    const arrival = takeArrival();
+    changeScreen(() => {
+      draw();
+      settle(arrival, app);
+      field?.redraw();
+    });
   });
   // Marks the page as rendered for the gate script and tests.
   root.dataset.state = 'ready';
@@ -116,8 +108,14 @@ async function main(): Promise<void> {
   const skip = document.querySelector<HTMLAnchorElement>('.skip-link');
   if (skip) wireSkipLink(skip, app);
   const result = await loadSite();
-  if (result.ok) startSite(result.site);
-  else showLoadError(result.error);
+  if (!result.ok) return showLoadError(result.error);
+  try {
+    startSite(result.site);
+  } catch {
+    // Data the site could not draw: say so with a way to try again, never a frozen "Loading".
+    document.querySelector('.site-footer')?.remove();
+    showLoadError('broken');
+  }
 }
 
 main();

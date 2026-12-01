@@ -332,12 +332,27 @@ body {
   }
 }
 
-/* ---------- Transitions between screens and themes (src/shell/navigation.ts, theme.ts) ---------- */
+/* ---------- Between screens (src/shell/navigation.ts) ---------- */
+
+/* The new screen is drawn at once; its content settles in with a short, calm fade. */
+@media (prefers-reduced-motion: no-preference) {
+  #app > main.is-entering {
+    animation: screen-in var(--t-move) var(--ease-out) both;
+  }
+}
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--s-2));
+  }
+}
+
+/* ---------- Theme change (src/shell/theme.ts, pixelFront.ts) ---------- */
 
 @media (prefers-reduced-motion: no-preference) {
-  /* Screens and themes: the old page stands still and the new one is clipped to a front of
-     pixels growing from what was pressed. pixelFront.ts sets the clip for every frame and
-     ends the transition when the front has covered the window; this only holds it open. */
+  /* The old page stands still and the new theme is clipped to a front of pixels growing
+     from the theme button. pixelFront.ts sets the clip for every frame and ends the
+     transition when the front has covered the window; this only holds it open. */
   :root[data-transition]::view-transition-old(root) {
     animation: none;
   }
@@ -348,15 +363,6 @@ body {
   :root[data-transition]::view-transition-old(root),
   :root[data-transition]::view-transition-new(root) {
     mix-blend-mode: normal;
-  }
-  /* A project's mark travels between its card and its page, scaled as pixels, not blurred. */
-  ::view-transition-group(project-mark) {
-    animation-duration: var(--t-move);
-    animation-timing-function: var(--ease-out);
-  }
-  ::view-transition-old(project-mark),
-  ::view-transition-new(project-mark) {
-    image-rendering: pixelated;
   }
 }
 @keyframes front-hold {

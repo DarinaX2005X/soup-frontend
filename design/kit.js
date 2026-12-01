@@ -12,6 +12,8 @@ const ICONS = {
   close: ['##....##', '.##..##.', '..####..', '...##...', '...##...', '..####..', '.##..##.', '##....##'],
   sun: ['...#....', '.#...#..', '..###...', '#.###.#.', '..###...', '.#...#..', '...#....', '........'],
   moon: ['..###...', '.##.....', '##......', '##......', '##.....#', '###...##', '.######.', '..####..'],
+  // Three sliders: more ways to narrow a list.
+  filter: ['.#......', '########', '.#......', '.....#..', '########', '.....#..', '..#.....', '########'],
   // Half light, half dark: the theme follows the system.
   auto: ['..####..', '.###..#.', '####...#', '####...#', '####...#', '####...#', '.###..#.', '..####..'],
 }         ;
@@ -542,6 +544,8 @@ function createInstallBlock(command        , label = 'Install command')         
   const code = document.createElement('code');
   code.className = 'install__cmd';
   code.textContent = command;
+  // A long command scrolls inside the block; the keyboard can scroll it too.
+  code.tabIndex = 0;
 
   const button = document.createElement('button');
   button.type = 'button';
@@ -589,57 +593,60 @@ function createInstallBlock(command        , label = 'Install command')         
 // status, a search with no results and an address with no project. They are general, never
 // about one project, and drawn on a 12 × 12 grid in the same pixel language as the marks.
 //
-// Letters in the drawings: s status colour, d its shade, w its wash, k ink, c cream,
-// b and h parts that move (a bubble, a block on its way), . empty.
+// Letters in the drawings: s status colour, d its shade, w its wash, k ink, c and C cream,
+// b, h and x parts that move (a bubble, a block on its way, a blinking cursor), . empty.
+// The archive box sets the weight: a one-pixel outline in the shade, the wash inside and one
+// solid part in the status colour.
 // Colours come from CSS (.pic[data-kind]); moving parts rest under reduced motion.
 
                                                                                                                      
 
 const PICTURES                                         = {
-  // A finished tile with a check: ready to use.
+  // A switch turned on: ready to use. The knob stands at the "on" end of a lit track, the
+  // "on" mark shows at the other end.
   released: [
-    '.ssssssssss.',
-    'ssssssssssss',
-    'ssssssssssss',
-    'sssssssssccs',
-    'ssssssssccss',
-    'sccssssccsss',
-    'ssccssccssss',
-    'sssccccsssss',
-    'ssssccssssss',
-    'ssssssssssss',
-    'dddddddddddd',
-    '.dddddddddd.',
+    '............',
+    '............',
+    '..dddddddd..',
+    '.dssssssssd.',
+    'dsssssccccsd',
+    'dsCsssccccsd',
+    'dsCsssccccsd',
+    'dsssssccccsd',
+    '.dssssssssd.',
+    '..dddddddd..',
+    '............',
+    '............',
   ],
   // A flask with bubbles rising: being tried out.
   beta: [
-    '...kkkkkk...',
-    '....kwwk..b.',
-    '....kwwk.b..',
-    '....kwwk....',
-    '...kwwwwk.b.',
-    '..kwwwwwwk..',
-    '.kwwwwbwwwk.',
-    'kssssssssssk',
-    'ksssssdssssk',
-    'kssssssssssk',
-    'kssssssssssk',
-    '.kkkkkkkkkk.',
+    '...dddddd...',
+    '....dwwd..b.',
+    '....dwwd.b..',
+    '....dwwd....',
+    '...dwwwwd.b.',
+    '..dwwwwwwd..',
+    '.dwwwwbwwwd.',
+    'dssssssssssd',
+    'dsssssCssssd',
+    'dssssssssssd',
+    'dssssssssssd',
+    '.dddddddddd.',
   ],
-  // Blocks being stacked, one still on its way to its place: being built.
+  // A screen with a line still being written, its cursor blinking: being built.
   in_development: [
-    '......hhhh..',
-    '......hhhh..',
-    '......HHHH..',
     '............',
-    '......k..k..',
-    '............',
-    '..sssss.....',
-    '..sssss.....',
-    '..dddddk..k.',
-    'ssssswwwwwss',
-    'ssssswwwwwss',
     'dddddddddddd',
+    'dwwwwwwwwwwd',
+    'dwsssswssswd',
+    'dwwwwwwwwwwd',
+    'dwwssswsswwd',
+    'dwwwwwwwwwwd',
+    'dwssxwwwwwwd',
+    'dwwwwwwwwwwd',
+    'dddddddddddd',
+    '....dddd....',
+    '..dddddddd..',
   ],
   // A closed archive box.
   archived: [
@@ -709,7 +716,9 @@ const CLASS                         = {
   w: 'pic__w',
   k: 'pic__k',
   c: 'pic__c',
+  C: 'pic__c',
   b: 'pic__s pic__float',
+  x: 'pic__s pic__blink',
   h: 'pic__s pic__hover',
   H: 'pic__d pic__hover',
 };
@@ -718,6 +727,11 @@ const CLASS                         = {
                                                   
                      
  
+
+/** The drawing of a state picture as rows of letters (see above), e.g. for the pixel field. */
+function statePictureRows(kind             )                    {
+  return PICTURES[kind in PICTURES ? kind : 'other'];
+}
 
 /** SVG markup of a state picture. Decorative: the state is always said in words next to it. */
 function statePictureSVG(kind             , options                 = {})         {
@@ -741,23 +755,33 @@ function statePictureSVG(kind             , options                 = {})       
 
 // The living pixel field behind the page: a pixel halftone. The page is divided into square
 // cells; each cell holds one square whose size and colour follow a slow field of light, so
-// light reads as pixels growing and shrinking rather than as a gradient.
+// light reads as pixels growing and shrinking rather than as a gradient. One world from top
+// to bottom: light comes from the upper left, the first screen ends in a surface of slow
+// waves, the list below holds large pictures of each state made of the same squares, and the
+// footer stands in the dawn.
 //
-// What shapes the field:
-// - "loud" regions (elements with data-field="loud", e.g. the first screen and the footer):
-//   two masses of light anchored to their corners and a giant sprite of the company mark;
-//   between them the field calms down to a faint texture;
-// - "calm" regions (data-field="calm", e.g. the block with the first screen's text): the field
-//   fades out around them, so text always stands on a clear field;
-// - a "horizon" region (data-field="horizon", the footer scene): a glow rising from its
-//   bottom line;
-// - the pointer: a small ring of lit squares in the accent breathes around it, and where it
-//   moves it leaves a short trail of squares that shrink back into the field; the company
-//   sprite hops when the pointer comes near it.
+// What shapes the field (attributes on the page, re-read by the field itself):
+// - data-field="loud" (the first screen): shafts of light falling from its upper left
+//   corner, two masses of light at its corners, and along its bottom edge a surface of waves
+//   across the whole width, which carries the first screen into the list below it;
+// - data-field="calm" (the text of the first screen): the field fades out around it, so the
+//   text always stands on a clear field;
+// - data-field="picture" with data-picture="<state>" (the head of a group of projects): the
+//   state picture drawn large in squares under the element, assembling pixel by pixel the
+//   first time it comes into view; its moving parts move. Drawn only where the element's CSS
+//   says there is room: --field-picture: below (otherwise nothing, e.g. on phones where the
+//   cards cover that place);
+// - data-field="horizon" (the footer scene): the dawn rising from its bottom line;
+// - data-field="soft" (the footer's pixel name): inside it only the small dim squares of the
+//   field remain, so pixels drawn there over the field stay readable;
+// - the pointer: a small ring of lit squares breathes around it and it leaves a short trail
+//   of squares; a press sends out a ring like a drop on water. Over text and controls the ring
+//   and trail fade away, so they never sit under the words being read.
 //
-// It starts after the page is idle, draws about 20 frames a second, stops on a hidden tab and
-// when its host is off screen, and under prefers-reduced-motion draws still frames only.
-// Colours come from --field-1 … --field-4 on the host, so both themes are designed in CSS.
+// It starts after the page is idle, draws about 20 frames a second (12 on phones), stops on a
+// hidden tab and when its host is off screen, and under prefers-reduced-motion draws still
+// frames only. Colours come from --field-1 … --field-4 on the host, so both themes are designed
+// in CSS.
 
 
 const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
@@ -771,8 +795,14 @@ const LENS = 26; // px, radius of the ring around the pointer at rest
 const RING = 6; // px, half width of that ring
 const TRAIL_MS = 520; // how long a square lit by the passing pointer takes to fade
 const TRAIL_R = 11; // px, reach of one trail point
+const DROP_MS = 1100; // a press: how long its ring travels
+const DROP_R = 260; // px, how far it goes
+const ASSEMBLE_MS = 900; // a state picture assembling when it first comes into view
 const FRAME_MS = 50;
-const SPRITE_STEP_MS = 900;
+// What a visitor reads or presses: the pointer ring keeps away from it.
+const CONTENT = 'p, h1, h2, h3, h4, li, dt, dd, a, button, input, label, code, figure, img, svg, .card, .px, .status, .tag, .chip, .install, .field';
+// How strongly each letter of a state picture lights its squares.
+const PICTURE_LEVEL                         = { s: 0.78, k: 0.78, b: 0.78, h: 0.78, x: 0.78, d: 0.62, H: 0.62, c: 0.36, C: 0.36, w: 0.3 };
 
 function hash2(x        , y        , seed        )         {
   let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ seed;
@@ -806,6 +836,14 @@ const smooth = (e0        , e1        , x        ) => {
                  
  
 
+                   
+              
+                          
+                                                                            
+               
+                 
+ 
+
 function startPixelField(host             , options                    = {})             {
   const canvas = document.createElement('canvas');
   canvas.className = 'pixel-field';
@@ -815,7 +853,6 @@ function startPixelField(host             , options                    = {})    
 
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
-  const sprite = options.companyName ? markSpec('\u0000company', options.companyName) : null;
 
   let palette           = [];
   let width = 0;
@@ -829,6 +866,8 @@ function startPixelField(host             , options                    = {})    
   let loud            = [];
   let calm            = [];
   let horizon            = [];
+  let soft            = [];
+  let pictures            = [];
   let frame = 0;
   let timer = 0;
   let raf = 0;
@@ -836,8 +875,11 @@ function startPixelField(host             , options                    = {})    
   let visible = true;
   let stopped = false;
   let pointer                                  = null;
+  // Is the pointer over something to read or press? Then the ring fades out (0..1 below).
+  let overContent = false;
+  let lensLevel = 0;
   const trail                                              = [];
-  let hopUntil = 0;
+  const drops                                              = [];
   const started = performance.now();
 
   function readPalette()       {
@@ -850,6 +892,14 @@ function startPixelField(host             , options                    = {})    
     loud = [...scope.querySelectorAll('[data-field="loud"]')];
     calm = [...scope.querySelectorAll('[data-field="calm"]')];
     horizon = [...scope.querySelectorAll('[data-field="horizon"]')];
+    soft = [...scope.querySelectorAll('[data-field="soft"]')];
+    const next            = [];
+    for (const el of scope.querySelectorAll             ('[data-field="picture"]')) {
+      const known = pictures.find((p) => p.el === el);
+      const below = getComputedStyle(el).getPropertyValue('--field-picture').trim() === 'below';
+      next.push({ el, rows: statePictureRows((el.dataset.picture ?? 'other')               ), seen: known?.seen ?? 0, below });
+    }
+    pictures = next;
   }
 
   function resize()       {
@@ -868,13 +918,18 @@ function startPixelField(host             , options                    = {})    
     hot = new Uint8Array(cols * rows);
   }
 
+  function boxOf(el         , origin         )             {
+    if (!el.isConnected) return null;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 && r.height === 0) return null;
+    return { left: r.left - origin.left, top: r.top - origin.top, right: r.right - origin.left, bottom: r.bottom - origin.top };
+  }
+
   function boxesOf(list           , origin         )        {
     const out        = [];
     for (const el of list) {
-      if (!el.isConnected) continue;
-      const r = el.getBoundingClientRect();
-      if (r.width === 0 && r.height === 0) continue;
-      out.push({ left: r.left - origin.left, top: r.top - origin.top, right: r.right - origin.left, bottom: r.bottom - origin.top });
+      const b = boxOf(el, origin);
+      if (b) out.push(b);
     }
     return out;
   }
@@ -894,10 +949,10 @@ function startPixelField(host             , options                    = {})    
     const louds = boxesOf(loud, origin);
     const calms = boxesOf(calm, origin);
     const horizons = boxesOf(horizon, origin);
+    const softs = boxesOf(soft, origin);
 
     // Loudness of each row: 1 inside a loud region, fading out above and below it.
     const rowAmp = new Float32Array(rows);
-    const rowLoud = new Float32Array(rows);
     for (let r = 0; r < rows; r++) {
       const y = (r + 0.5) * cell;
       let l = 0;
@@ -905,7 +960,6 @@ function startPixelField(host             , options                    = {})    
         const d = y < b.top ? b.top - y : y > b.bottom ? y - b.bottom : 0;
         l = Math.max(l, 1 - smooth(0, FALLOFF, d));
       }
-      rowLoud[r] = l;
       rowAmp[r] = QUIET + (1 - QUIET) * l;
     }
 
@@ -915,74 +969,87 @@ function startPixelField(host             , options                    = {})    
     for (const b of louds) {
       const w = b.right - b.left;
       const h = b.bottom - b.top;
-      const s = Math.max(w, h) * 0.22;
-      masses.push({ x: b.left + w * 0.02 + Math.cos(t * 0.11) * w * 0.05, y: b.bottom - h * 0.1 + Math.sin(t * 0.13) * h * 0.06, s });
-      masses.push({ x: b.right - w * 0.02 + Math.sin(t * 0.09) * w * 0.05, y: b.top + h * 0.12 + Math.cos(t * 0.12) * h * 0.06, s: s * 0.85 });
+      const s = Math.max(w, h) * 0.2;
+      masses.push({ x: b.left + w * 0.02 + Math.cos(t * 0.11) * w * 0.05, y: b.bottom - h * 0.22 + Math.sin(t * 0.13) * h * 0.06, s });
+      masses.push({ x: b.right - w * 0.02 + Math.sin(t * 0.09) * w * 0.05, y: b.top + h * 0.3 + Math.cos(t * 0.12) * h * 0.06, s: s * 0.85 });
     }
 
-    // The company sprite, cut by the right edge of the first loud region.
-    let sx0 = 0;
-    let sy0 = 0;
-    let sc = 0;
-    let grid                     = null;
-    const home = louds.find((b) => b.bottom > 0 && b.top < height);
-    let spriteBottom = 0;
-    if (sprite && home) {
-      const b = home;
-      const full = Math.max(3, Math.round(Math.min(cols, (b.bottom - b.top) / cell) * 0.065));
-      spriteBottom = Math.floor(b.bottom / cell);
-      // The sprite stands where the text leaves room: beside it at the right edge, cut by the
-      // edge, or under it when the text takes the width (phones, tablets, a long name). It
-      // shrinks to fit before it moves, and never stands in the clear field around the text.
-      const text = calms.find((c) => c.top >= b.top && c.bottom <= b.bottom);
-      const clear = (CALM_PAD + 2 * cell) / cell;
-      const roomRight = text ? (b.right - text.right) / cell : cols;
-      const roomBelow = text ? (b.bottom - text.bottom) / cell : 0;
-      let placed = false;
-      for (let s = full; s >= 2 && !placed; s--) {
-        if (roomRight >= 5.2 * s + clear) {
-          sc = s;
-          sx0 = Math.round(b.right / cell) - Math.round(5.2 * s);
-          sy0 = spriteBottom - Math.round(8.4 * s);
-          placed = true;
-        }
-      }
-      for (let s = full; s >= 2 && !placed; s--) {
-        if (text && roomBelow >= 7 * s + 2) {
-          sc = s;
-          sx0 = cols - Math.round(5.6 * s);
-          sy0 = Math.round(text.bottom / cell) + 2;
-          placed = true;
-        }
-      }
-      if (!placed) {
-        sc = 2;
-        sx0 = Math.round(b.right / cell) - Math.round(5.2 * sc);
-        sy0 = spriteBottom - Math.round(8.4 * sc);
-      }
-      const hop = !still && now < hopUntil ? 1 : 0;
-      sy0 -= hop * sc;
-      const step = still ? 0 : Math.floor((now - started) / SPRITE_STEP_MS) % 2;
-      grid = step ? sprite.frameB : sprite.frameA;
-      if (pointer && !still) {
-        const px = pointer.x / cell;
-        const py = pointer.y / cell;
-        if (px > sx0 - sc && px < sx0 + 8 * sc && py > sy0 - sc && py < sy0 + 8 * sc && now > hopUntil + 400) hopUntil = now + 320;
-      }
+    // The surface at the bottom of each loud region: a line of slow waves across the whole
+    // width, the squares thickest right under the crest and thinning out below it.
+    const surfaceDepth = Math.max(90, Math.min(160, height * 0.16));
+    const surfaceAt = (b     , x        ) =>
+      b.bottom - surfaceDepth * (0.55 + 0.22 * Math.sin(x * 0.0052 + t * 0.42) + 0.14 * Math.sin(x * 0.0131 - t * 0.71) + 0.06 * Math.sin(x * 0.031 + t * 1.3));
+
+    // State pictures: where each one stands, at what scale, and how far it has assembled.
+    const pics                                                                                                          = [];
+    for (const p of pictures) {
+      if (!p.below) continue;
+      const b = boxOf(p.el, origin);
+      const parent = p.el.parentElement ? boxOf(p.el.parentElement, origin) : null;
+      if (!b || !parent) continue;
+      if (parent.bottom < 0 || parent.top > height) continue;
+      const sc = Math.max(1, Math.min(3, Math.floor((b.right - b.left) / (12 * cell))));
+      const c0 = Math.round(b.left / cell);
+      const r0 = Math.ceil(b.bottom / cell) + 2;
+      const clipR = Math.floor(parent.bottom / cell);
+      if (clipR - r0 < 6 * sc) continue;
+      if (!p.seen && r0 * cell < height * 0.92) p.seen = now;
+      const progress = still ? 1 : p.seen ? Math.min(1, (now - p.seen) / ASSEMBLE_MS) : 0;
+      if (progress > 0) pics.push({ rows: p.rows, c0, r0, sc, clipR, progress });
     }
 
-    const lensOn = pointer !== null && !still && finePointer.matches;
+    lensLevel += ((pointer && !overContent ? 1 : 0) - lensLevel) * 0.35;
+    if (lensLevel < 0.02) lensLevel = 0;
+    const lensOn = pointer !== null && lensLevel > 0 && !still && finePointer.matches;
     const lensR = LENS + 4 * Math.sin(t * 4.2);
     while (trail.length && now - trail[0].at > TRAIL_MS) trail.shift();
+    while (drops.length && now - drops[0].at > DROP_MS) drops.shift();
     let reach = lensR + 3 * RING;
     if (pointer) for (const p of trail) reach = Math.max(reach, Math.abs(p.x - pointer.x) + TRAIL_R, Math.abs(p.y - pointer.y) + TRAIL_R);
     const calmFade = Math.min(CALM_FADE, width * 0.12);
     const n1 = t * 0.05;
     const n2 = t * 0.035;
+    // Shafts of light from the upper left, at about 35 degrees, drifting slowly sideways. The
+    // stripes are sin(u) of u = x·sin − y·cos, split into a part per column and a part per row
+    // (sin(a − b) = sin a cos b − cos a sin b), so a cell costs a few multiplications; the
+    // surface's crest is one value per column.
+    const rayCos = Math.cos(0.62);
+    const raySin = Math.sin(0.62);
+    const pre = louds.map((b) => {
+      const crest = new Float32Array(cols);
+      const sa = new Float32Array(cols);
+      const ca = new Float32Array(cols);
+      const sc2 = new Float32Array(cols);
+      const cc2 = new Float32Array(cols);
+      const sb = new Float32Array(rows);
+      const cb = new Float32Array(rows);
+      const sd = new Float32Array(rows);
+      const cd = new Float32Array(rows);
+      for (let c = 0; c < cols; c++) {
+        const x = (c + 0.5) * cell;
+        crest[c] = surfaceAt(b, x);
+        const a = (x - b.left) * raySin * 0.016 + t * 0.12;
+        const a2 = (x - b.left) * raySin * 0.0047 - t * 0.07 + 1.3;
+        sa[c] = Math.sin(a);
+        ca[c] = Math.cos(a);
+        sc2[c] = Math.sin(a2);
+        cc2[c] = Math.cos(a2);
+      }
+      for (let r = 0; r < rows; r++) {
+        const y = (r + 0.5) * cell;
+        if (y < b.top - cell || y > b.bottom + surfaceDepth) continue;
+        const d = (y - b.top) * rayCos * 0.016;
+        const d2 = (y - b.top) * rayCos * 0.0047;
+        sb[r] = Math.sin(d);
+        cb[r] = Math.cos(d);
+        sd[r] = Math.sin(d2);
+        cd[r] = Math.cos(d2);
+      }
+      return { b, crest, sa, ca, sc2, cc2, sb, cb, sd, cd, w: Math.max(1, b.right - b.left), h: Math.max(1, b.bottom - b.top) };
+    });
     for (let r = 0; r < rows; r++) {
       const y = (r + 0.5) * cell;
       const amp = rowAmp[r];
-      const sprLoud = rowLoud[r];
       for (let c = 0; c < cols; c++) {
         const x = (c + 0.5) * cell;
         const i = r * cols + c;
@@ -991,7 +1058,8 @@ function startPixelField(host             , options                    = {})    
         for (const b of calms) {
           const dx = x < b.left ? b.left - x : x > b.right ? x - b.right : 0;
           const dy = y < b.top ? b.top - y : y > b.bottom ? y - b.bottom : 0;
-          calmF = Math.min(calmF, smooth(CALM_PAD, CALM_PAD + calmFade, Math.hypot(dx, dy)));
+          if (dx > CALM_PAD + calmFade || dy > CALM_PAD + calmFade) continue;
+          calmF = Math.min(calmF, smooth(CALM_PAD, CALM_PAD + calmFade, Math.sqrt(dx * dx + dy * dy)));
         }
         // Under the text nothing is drawn: skip the rest of the work for this cell.
         if (calmF === 0) {
@@ -1012,34 +1080,58 @@ function startPixelField(host             , options                    = {})    
         // A halftone gradient: smooth masses, the texture only roughens their edges.
         const m = Math.min(1, mass);
         let v = amp * (0.2 * n * n + m * (0.78 + 0.32 * (n - 0.5)));
-        let spr = 0; // the company sprite: it keeps its full shape outside the text's own box
 
-        if (grid) {
-          // The sprite stands in a clearing of its own, so its silhouette reads.
-          const gx = Math.floor((c - sx0) / sc);
-          const gy = Math.floor((r - sy0) / sc);
-          const sx = Math.floor((c - sx0 - Math.ceil(sc / 3)) / sc);
-          const sy = Math.floor((r - sy0 - Math.ceil(sc / 3)) / sc);
-          if (r >= spriteBottom) {
-            // The sprite belongs to its region: nothing of it below the region's bottom.
-          } else if (gx >= -1 && gx <= 7 && gy >= -1 && gy <= 7) v *= 1 - 0.85 * sprLoud;
-          if (r < spriteBottom) {
-            if (gx >= 0 && gx < 7 && gy >= 0 && gy < 7 && grid[gy][gx]) spr = 0.9 * sprLoud;
-            else if (sx >= 0 && sx < 7 && sy >= 0 && sy < 7 && grid[sy][sx]) spr = 0.45 * sprLoud;
+        for (const L of pre) {
+          const b = L.b;
+          if (y < b.top - cell || y > b.bottom + surfaceDepth) continue;
+          // Shafts: strongest at the corner the light comes from, fading across and down.
+          const fx = (x - b.left) / L.w;
+          const fy = (y - b.top) / L.h;
+          if (fy < 0.75 && fx < 0.85) {
+            const a = Math.max(0, L.sa[c] * L.cb[r] - L.ca[c] * L.sb[r]);
+            const stripes = a * a * a * (0.55 + 0.45 * (L.sc2[c] * L.cd[r] - L.cc2[c] * L.sd[r]));
+            const fall = (1 - smooth(0, 0.8, fy)) * (1 - smooth(0.05, 0.9, fx + fy * 0.4));
+            v = Math.max(v, stripes * fall * 1.05 * (0.9 + 0.2 * (n - 0.5)));
+          }
+          // The surface: a crest line of the largest squares, thinning below it.
+          const below = y - L.crest[c];
+          if (below > -cell * 0.5 && y < b.bottom + surfaceDepth) {
+            const body = below < 0 ? 0 : Math.exp(-below / (surfaceDepth * 0.8));
+            const lip = below < cell * 3 ? Math.exp(-(below * below) / (2 * cell * cell * 0.6)) : 0;
+            v = Math.max(v, (0.66 * body + 0.5 * lip) * (0.88 + 0.3 * (n - 0.5)));
           }
         }
 
-        // A horizon (the footer scene): a glow of squares rising from its bottom line, highest
-        // in the middle, shimmering slowly, so the walkers stand against an evening sky.
+        // Large state pictures, each pixel of the drawing a block of sc × sc squares.
+        for (const p of pics) {
+          if (r >= p.clipR || r < p.r0 || c < p.c0) continue;
+          const gx = Math.floor((c - p.c0) / p.sc);
+          const gy = Math.floor((r - p.r0) / p.sc);
+          if (gx > 11 || gy > 11) continue;
+          let ch = p.rows[gy][gx];
+          // Moving parts: bubbles rise a pixel, a cursor blinks.
+          if (!still && Math.floor(t / 0.8) % 2 === 1) {
+            if (gy < 11 && p.rows[gy + 1][gx] === 'b') ch = 'b';
+            else if (ch === 'b') ch = '.';
+          }
+          if (!still && ch === 'x' && Math.floor(t / 0.55) % 2 === 1) ch = 'w';
+          const lv = PICTURE_LEVEL[ch];
+          if (!lv) continue;
+          if (p.progress < 1 && BAYER4[((gy & 3) << 2) | (gx & 3)] > p.progress) continue;
+          v = Math.max(v, lv * (0.92 + 0.16 * (n - 0.5)));
+        }
+
+        // A horizon (the footer scene): the dawn, a glow of squares rising from its bottom
+        // line, highest in the middle, shimmering slowly behind the name and the walkers.
         for (const b of horizons) {
-          if (x < b.left || x > b.right || y > b.bottom) continue;
+          if (y > b.bottom) continue;
           const up = b.bottom - y;
-          const span = (b.bottom - b.top) * 2.4;
+          const span = Math.max(260, (b.bottom - b.top) * 1.8);
           if (up > span) continue;
-          const mid = (x - (b.left + b.right) / 2) / ((b.right - b.left) * 0.5);
+          const mid = (x - (b.left + b.right) / 2) / ((b.right - b.left) * 0.75);
           const breathe = 0.9 + 0.1 * Math.sin(t * 0.5);
-          const glow = Math.exp(-up / (span * 0.5)) * Math.exp(-mid * mid) * (0.8 + 0.5 * (n - 0.5)) * breathe;
-          v = Math.max(v, glow * 1.4);
+          const glow = Math.exp(-up / (span * 0.55)) * Math.exp(-mid * mid) * (0.82 + 0.5 * (n - 0.5)) * breathe;
+          v = Math.max(v, glow * 1.7);
         }
 
         // The pointer: a small breathing ring of lit squares right around it, and a trail of
@@ -1048,7 +1140,7 @@ function startPixelField(host             , options                    = {})    
         if (lensOn && Math.abs(y - pointer .y) < reach && Math.abs(x - pointer .x) < reach) {
           const d = Math.hypot(x - pointer .x, y - pointer .y);
           const ring = Math.exp(-((d - lensR) * (d - lensR)) / (2 * RING * RING));
-          if (d < lensR * 0.6) v *= 0.3;
+          if (d < lensR * 0.6) v *= 1 - 0.7 * lensLevel;
           let lit = ring * 0.75;
           for (const p of trail) {
             const age = (now - p.at) / TRAIL_MS;
@@ -1056,12 +1148,30 @@ function startPixelField(host             , options                    = {})    
             const e = Math.hypot(x - p.x, y - p.y);
             if (e < TRAIL_R) lit = Math.max(lit, (1 - age) * (1 - (e / TRAIL_R) * 0.5));
           }
+          lit *= lensLevel;
           v += lit * calmF * calmF;
           h = lit > 0.5 && calmF > 0.5 ? 1 : 0;
         }
+        // A press: a ring that travels out and thins, like a drop on water.
+        for (const d of drops) {
+          const age = (now - d.at) / DROP_MS;
+          const rad = DROP_R * (1 - (1 - age) * (1 - age));
+          const e = Math.hypot(x - d.x, y - d.y) - rad;
+          if (e > cell * 1.5 || e < -cell * 1.5) continue;
+          const lit = (1 - age) * Math.exp(-(e * e) / (2 * cell * cell * 0.5));
+          v += lit * calmF;
+          if (lit > 0.45 && calmF > 0.5) h = 1;
+        }
 
+        for (const b of softs) {
+          const dx = x < b.left ? b.left - x : x > b.right ? x - b.right : 0;
+          const dy = y < b.top ? b.top - y : y > b.bottom ? y - b.bottom : 0;
+          if (dx > 48 || dy > 48) continue;
+          // Inside, only the small dim squares remain: the dawn keeps its shape behind the name.
+          const f = smooth(0, 48, Math.sqrt(dx * dx + dy * dy));
+          v = v * f + Math.min(v, 0.4) * (1 - f);
+        }
         v *= calmF;
-        if (spr > 0 && calmF > 0) v = Math.max(v, spr);
         const level = Math.min(4, Math.floor(v * 4 + BAYER4[(r & 3) * 4 + (c & 3)] * 0.999));
         levels[i] = level < 0 ? 0 : level;
         hot[i] = h;
@@ -1119,6 +1229,7 @@ function startPixelField(host             , options                    = {})    
 
   const onVisibility = () => play();
   const onPointer = (e              ) => {
+    overContent = Boolean((e.target                  )?.closest?.(CONTENT));
     const r = host.getBoundingClientRect();
     pointer = { x: e.clientX - r.left, y: e.clientY - r.top };
     // Every few pixels of travel leaves a lit point behind.
@@ -1127,6 +1238,12 @@ function startPixelField(host             , options                    = {})    
       trail.push({ x: pointer.x, y: pointer.y, at: performance.now() });
       if (trail.length > 24) trail.shift();
     }
+  };
+  const onDown = (e              ) => {
+    if (reduce.matches) return;
+    const r = host.getBoundingClientRect();
+    drops.push({ x: e.clientX - r.left, y: e.clientY - r.top, at: performance.now() });
+    if (drops.length > 4) drops.shift();
   };
   const onLeave = () => {
     pointer = null;
@@ -1163,6 +1280,7 @@ function startPixelField(host             , options                    = {})    
     io.observe(host);
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pointermove', onPointer, { passive: true });
+    window.addEventListener('pointerdown', onDown, { passive: true });
     document.documentElement.addEventListener('pointerleave', onLeave);
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll, { passive: true });
@@ -1191,6 +1309,7 @@ function startPixelField(host             , options                    = {})    
       themeWatch.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pointermove', onPointer);
+      window.removeEventListener('pointerdown', onDown);
       document.documentElement.removeEventListener('pointerleave', onLeave);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
@@ -1350,14 +1469,1070 @@ async function revealText(element             , options                = {})    
   overlay.remove();
 }
 
-// The footer as a place: a strip of pixel ground with the company mark standing on it like a
-// landmark, and a few project marks walking across, stepping between their two frames. When the
-// pointer passes over a walker, it hops. Only a handful walk (the caller picks them, up to
-// five); the footer never lines up every project.
+// The company's name made of pixels. Thousands of small squares stand where the letters are;
+// the pointer pushes them aside and they flow back like water, wobbling a little before they
+// settle. Two looks from one mechanism:
+// - "hero" (the first screen's h1): an even mosaic of ink squares with a few accent ones in
+//   it, so the name reads as print at once. A slow band of light passes over it from the upper left;
+//   squares the pointer moves light up in the accent until they are home again.
+// - "footer" (a decorative wordmark in the footer scene): a sparse glowing halftone in the
+//   accent, squares larger near the ground and smaller up high, as if lit by the dawn under it.
+//
+// The real text stays in the element and is laid out by the browser, in any script and any
+// direction; the pixels are drawn over its own letters (sampled from the laid-out text), and
+// only then the text itself turns transparent. If anything fails, or the letters are too small
+// to hold pixels, the element stays ordinary text. The canvas is aria-hidden and takes no
+// pointer events. Under prefers-reduced-motion the pixels stand still.
+
+                             
+                                 
+              
+                                  
+              
+                                      
+                   
+                                              
+                     
+                                                                            
+                       
+ 
+
+                                   
+                              
+                                                                                      
+                                                               
+                                        
+                                                                                        
+                        
+ 
+
+                            
+                                                               
+               
+ 
+
+// Scripts whose letters join or combine: drawn word by word so their shapes stay right.
+const COMPLEX = /[֐-ࣿיִ-﷿ﹰ-﻿ऀ-෿ༀ-࿿က-႟ក-᢯]/;
+const FRAME_IDLE_MS = 50; // the light sweep alone needs no more than 20 frames a second
+
+                
+                                                  
+                  
+                  
+                  
+                                                                                            
+                 
+               
+ 
+
+const LOOKS                                  = {
+  hero: { density: 34, minCell: 3, maxCell: 7, spring: 0.045, keep: 0.86 },
+  footer: { density: 46, minCell: 4, maxCell: 8, spring: 0.032, keep: 0.9 },
+};
+
+                                                                                      
+                                                                
+// Made once: building a segmenter is costly on a slow phone.
+const segmenters                                                         = {};
+function segmenter(granularity                     )                   {
+  if (!(granularity in segmenters)) {
+    const Seg = (Intl                                             ).Segmenter;
+    segmenters[granularity] = Seg ? new Seg(undefined, { granularity }) : null;
+  }
+  return segmenters[granularity] ?? null;
+}
+
+// Text where a letter is more than one code point, or words are not split by spaces, needs
+// the segmenter; plain text does without it.
+const NEEDS_GRAPHEMES = /[̀-ͯ҃-҉֑-ׇؐ-ًؚ-ٟऀ-໿က-႟ក-៿‍️\u{1f000}-\u{1faff}]/u;
+const NEEDS_WORDS = /[฀-໿က-႟ក-៿　-鿿가-힯豈-﫿]/;
+
+function graphemes(text        )           {
+  if (!NEEDS_GRAPHEMES.test(text)) return [...text];
+  const seg = segmenter('grapheme');
+  return seg ? [...seg.segment(text)].map((s) => s.segment) : [...text];
+}
+
+function words(text        )                                         {
+  const seg = NEEDS_WORDS.test(text) ? segmenter('word') : null;
+  if (seg) return [...seg.segment(text)].map((s) => ({ text: s.segment, index: s.index }));
+  const out                                         = [];
+  const re = /\S+|\s+/g;
+  for (let m = re.exec(text); m; m = re.exec(text)) out.push({ text: m[0], index: m.index });
+  return out;
+}
+
+/** A pseudo-random number in 0..1 from an integer, so every particle keeps its own look. */
+function rand(i        )         {
+  let h = Math.imul(i ^ 0x9e3779b9, 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/**
+ * Sets the element's font size so its text fills its box: as large as `max`, never more than
+ * `maxLines` lines or `maxHeight` tall, never a word wider than the box. Returns the size.
+ */
+function fitName(el             , fit            )         {
+  if (fit.oneLineFrom && fit.maxLines > 1) {
+    const one = fitName(el, { ...fit, maxLines: 1, oneLineFrom: undefined });
+    if (one >= fit.oneLineFrom) return one;
+    return fitName(el, { ...fit, oneLineFrom: undefined });
+  }
+  const cs = getComputedStyle(el);
+  const ratio = parseFloat(cs.lineHeight) / parseFloat(cs.fontSize) || 1;
+  const wrap = el.style.overflowWrap;
+  // Our own canvas sticks out of the box on purpose: keep it out of the measure.
+  const canvas = el.querySelector             (':scope > .pixel-name__canvas');
+  if (canvas) canvas.style.display = 'none';
+  el.style.overflowWrap = 'normal';
+  el.style.setProperty('word-break', 'normal');
+  const range = document.createRange();
+  const box = el.clientWidth;
+
+  // Every new font size costs the browser a layout and new glyphs, so the size is worked out
+  // from one measure at 100 px (the text in one line, and its widest word), then checked once
+  // or twice in the real layout.
+  const REF = 100;
+  el.style.fontSize = `${REF}px`;
+  el.style.whiteSpace = 'nowrap';
+  range.selectNodeContents(el);
+  const line = range.getBoundingClientRect().width || 1;
+  let word = 0;
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode()               ; node; node = walker.nextNode()               ) {
+    for (const w of words(node.nodeValue ?? '')) {
+      if (!w.text.trim()) continue;
+      range.setStart(node, w.index);
+      range.setEnd(node, w.index + w.text.length);
+      word = Math.max(word, range.getBoundingClientRect().width);
+    }
+  }
+  el.style.whiteSpace = '';
+  word = word || line;
+  let best = fit.min;
+  for (let lines = 1; lines <= fit.maxLines; lines++) {
+    // Balanced lines are a little wider than an exact share of the text.
+    const need = Math.max(lines === 1 ? line : (line / lines) * 1.12, word);
+    let size = (REF * box) / need;
+    if (fit.maxHeight) size = Math.min(size, fit.maxHeight / (lines * ratio));
+    best = Math.max(best, Math.min(fit.max, size));
+    if (need === word) break; // more lines cannot make the widest word narrower
+  }
+  best = Math.floor(best);
+
+  // The check in the real layout: smaller in small steps until it fits.
+  range.selectNodeContents(el);
+  const fits = (size        ) => {
+    el.style.fontSize = `${size}px`;
+    const height = el.scrollHeight;
+    const n = Math.round(height / (size * ratio));
+    return range.getBoundingClientRect().width <= box + 1 && n <= fit.maxLines && (!fit.maxHeight || height <= fit.maxHeight + 1);
+  };
+  for (let k = 0; k < 8 && best > fit.min && !fits(best); k++) best = Math.max(fit.min, Math.floor(best * 0.94));
+  el.style.overflowWrap = wrap;
+  el.style.removeProperty('word-break');
+  if (canvas) canvas.style.display = '';
+  range.detach();
+  el.style.fontSize = `${best}px`;
+  return best;
+}
+
+/** Draws the element's own text into a canvas context at the positions the browser gave it. */
+function drawText(el             , ctx                          , ox        , oy        , scale        )       {
+  const cs = getComputedStyle(el);
+  const size = parseFloat(cs.fontSize);
+  ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${size * scale}px ${cs.fontFamily}`;
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left';
+  if ('letterSpacing' in ctx) (ctx                                        ).letterSpacing = '0px';
+  ctx.fillStyle = '#000';
+  const range = document.createRange();
+  const draw = (text        , rect         ) => {
+    const m = ctx.measureText(text);
+    const a = m.fontBoundingBoxAscent ?? size * scale * 0.8;
+    const d = m.fontBoundingBoxDescent ?? size * scale * 0.2;
+    const h = rect.height * scale;
+    ctx.fillText(text, (rect.left - ox) * scale, (rect.top - oy) * scale + (h - (a + d)) / 2 + a);
+  };
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode()               ; node; node = walker.nextNode()               ) {
+    const value = node.nodeValue ?? '';
+    for (const w of words(value)) {
+      if (!w.text.trim()) continue;
+      range.setStart(node, w.index);
+      range.setEnd(node, w.index + w.text.length);
+      const rects = [...range.getClientRects()].filter((r) => r.width > 0);
+      if (COMPLEX.test(w.text) && rects.length === 1) {
+        draw(w.text, rects[0]);
+        continue;
+      }
+      // Letter by letter: exact positions, letter spacing included.
+      let offset = w.index;
+      for (const g of graphemes(w.text)) {
+        range.setStart(node, offset);
+        range.setEnd(node, offset + g.length);
+        offset += g.length;
+        const r = range.getClientRects()[0];
+        if (r && r.width > 0 && g.trim()) draw(g, r);
+      }
+    }
+  }
+  range.detach();
+}
+
+/** Sizes for the first screen's name at the current window size. */
+function heroFit()             {
+  const h = window.innerHeight || 800;
+  return { max: 360, min: 40, maxLines: 3, maxHeight: Math.max(170, Math.min(400, h * 0.38)) };
+}
+
+function attachPixelName(el             , options                   = {})            {
+  const variant = options.variant ?? 'hero';
+  const look = LOOKS[variant];
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+  el.classList.add('pixel-name', `pixel-name--${variant}`);
+  // The field behind keeps only its small dim squares under the name, so the name reads.
+  const ownField = !el.dataset.field;
+  if (ownField) el.dataset.field = 'soft';
+
+  let canvas                           = null;
+  let ctx                                  = null;
+  let stopped = false;
+  let count = 0;
+  let hx = new Float32Array(0);
+  let hy = new Float32Array(0);
+  let px = new Float32Array(0);
+  let py = new Float32Array(0);
+  let vx = new Float32Array(0);
+  let vy = new Float32Array(0);
+  let size = new Float32Array(0);
+  let tone = new Uint8Array(0);
+  let luck = new Float32Array(0);
+  let freq = new Float32Array(0);
+  let cell = 4;
+  let pad = 0;
+  let width = 0;
+  let height = 0;
+  let dpr = 1;
+  let radius = 60;
+  let palette           = [];
+  let raf = 0;
+  let timer = 0;
+  let running = false;
+  let visible = false;
+  let awake = false;
+  let lastFrame = 0;
+  let lastWidth = -1;
+  const started = performance.now();
+  const pointer = { x: 0, y: 0, vx: 0, vy: 0, on: false, at: 0 };
+
+  function readPalette()       {
+    const cs = getComputedStyle(el);
+    palette = [1, 2, 3, 4, 5].map((i) => cs.getPropertyValue(`--name-${i}`).trim() || cs.color);
+  }
+
+  function build()          {
+    const cs = getComputedStyle(el);
+    const fontSize = parseFloat(cs.fontSize);
+    const min = options.minPixelSize ?? (variant === 'hero' ? 56 : 40);
+    if (!(fontSize >= min) || !(el.textContent ?? '').trim()) return false;
+    cell = Math.round(Math.min(look.maxCell, Math.max(look.minCell, fontSize / look.density)));
+    pad = cell * 10;
+    radius = Math.min(96, Math.max(40, fontSize * 0.24));
+    const box = el.getBoundingClientRect();
+    width = Math.ceil(box.width + 2 * pad);
+    height = Math.ceil(box.height + 2 * pad);
+    if (width < 4 || height < 4) return false;
+
+    // The text, drawn small enough to be cheap to read back: one sample per cell is plenty.
+    // Three samples across a cell are enough; large glyphs are slow to draw on a phone.
+    const scale = Math.min(1, 3 / cell);
+    const sw = Math.ceil(width * scale);
+    const sh = Math.ceil(height * scale);
+    const scratch = document.createElement('canvas');
+    scratch.width = sw;
+    scratch.height = sh;
+    const sctx = scratch.getContext('2d', { willReadFrequently: true });
+    if (!sctx) return false;
+    drawText(el, sctx, box.left - pad, box.top - pad, scale);
+    const alpha = sctx.getImageData(0, 0, sw, sh).data;
+    const at = (x        , y        ) => {
+      const ix = Math.min(sw - 1, Math.max(0, Math.round(x * scale)));
+      const iy = Math.min(sh - 1, Math.max(0, Math.round(y * scale)));
+      return alpha[(iy * sw + ix) * 4 + 3] / 255;
+    };
+
+    const cols = Math.floor(width / cell);
+    const rows = Math.floor(height / cell);
+    const list           = [];
+    let top = Infinity;
+    let bottom = -Infinity;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const x = (c + 0.5) * cell;
+        const y = (r + 0.5) * cell;
+        const q = cell * 0.3;
+        const cover = (at(x, y) * 2 + at(x - q, y - q) + at(x + q, y - q) + at(x - q, y + q) + at(x + q, y + q)) / 6;
+        if (cover < 0.2) continue;
+        list.push(x, y, cover);
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+      }
+    }
+    count = list.length / 3;
+    if (count === 0) return false;
+    hx = new Float32Array(count);
+    hy = new Float32Array(count);
+    px = new Float32Array(count);
+    py = new Float32Array(count);
+    vx = new Float32Array(count);
+    vy = new Float32Array(count);
+    size = new Float32Array(count);
+    tone = new Uint8Array(count);
+    luck = new Float32Array(count);
+    freq = new Float32Array(count);
+    const span = Math.max(1, bottom - top);
+    for (let i = 0; i < count; i++) {
+      const x = list[i * 3];
+      const y = list[i * 3 + 1];
+      const cover = list[i * 3 + 2];
+      hx[i] = px[i] = x;
+      hy[i] = py[i] = y;
+      const r1 = rand(i * 2 + 1);
+      const r2 = rand(i * 2 + 7);
+      luck[i] = rand(i + 101);
+      freq[i] = 0.6 + rand(i + 3) * 0.9;
+      if (variant === 'hero') {
+        // Print: an even mosaic of whole squares one pixel apart, a step smaller at the edges
+        // of the letters; a few in the quieter ink and a few in the accent.
+        const gap = cell >= 6 ? 2 : 1;
+        size[i] = cover > 0.72 ? cell - gap : cover > 0.45 ? cell - gap - 1 : Math.max(2, cell - gap - 2);
+        tone[i] = r2 < 0.045 ? 2 : 0;
+        void r1;
+      } else {
+        // Dawn: lit from below, so squares grow towards the ground; scattered brightness.
+        const low = (y - top) / span;
+        size[i] = cell * (0.58 + 0.32 * low * low + 0.12 * r1) * Math.sqrt(cover);
+        tone[i] = r2 < 0.1 ? 3 : r2 < 0.45 ? 2 : r2 < 0.8 ? 1 : 0;
+      }
+    }
+
+    if (!canvas) {
+      canvas = document.createElement('canvas');
+      canvas.className = 'pixel-name__canvas';
+      canvas.setAttribute('aria-hidden', 'true');
+      el.append(canvas);
+    }
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+    canvas.style.left = `${-pad + (box.left - el.getBoundingClientRect().left)}px`;
+    canvas.style.top = `${-pad}px`;
+    ctx = canvas.getContext('2d');
+    readPalette();
+    return Boolean(ctx);
+  }
+
+  // Five batches: three tones, the accent sweep and the squares the pointer moved.
+  function draw(now        )       {
+    if (!ctx || !canvas) return;
+    const t = reduce.matches ? 0 : (now - started) / 1000;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // The hero's band of light: it crosses the name from the upper left every 7 seconds.
+    const period = 7;
+    const phase = (t % period) / period;
+    const diag = width + height;
+    const sweep = variant === 'hero' && !reduce.matches ? -0.2 * diag + phase * 1.6 * diag : -1e9;
+    const band = Math.max(80, height * 0.5);
+    // One pass sorts every square into its batch; then five fills.
+    const paths = [new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D()];
+    const near = cell * cell * 0.5;
+    const hero = variant === 'hero';
+    const still = reduce.matches;
+    for (let i = 0; i < count; i++) {
+      const dx = px[i] - hx[i];
+      const dy = py[i] - hy[i];
+      let s = size[i];
+      let k = tone[i];
+      if (dx * dx + dy * dy > near) k = 4;
+      else if (hero) {
+        // The band of light only recolours squares, so the mosaic itself never shimmers.
+        const d = (hx[i] + hy[i] * 0.6 - sweep) / band;
+        if (d > -1 && d < 1 && luck[i] < (1 - d * d) * 0.55) k = 3;
+      } else if (!still && Math.sin(t * freq[i] + luck[i] * 6.283) > 0.93) {
+        // A slow twinkle: a few squares brighten and grow for a moment.
+        k = 3;
+        s *= 1.25;
+      }
+      // Whole device pixels: every square of one size is exactly that size.
+      const side = Math.max(1, Math.round(s * dpr));
+      paths[k].rect(Math.round(px[i] * dpr) - (side >> 1), Math.round(py[i] * dpr) - (side >> 1), side, side);
+    }
+    for (let b = 0; b < 5; b++) {
+      ctx.fillStyle = palette[b] ?? palette[0];
+      ctx.fill(paths[b]);
+    }
+  }
+
+  // One step of the water: springs home, the pointer pushes and drags along its way.
+  function step(dt        )       {
+    const k = look.spring * dt;
+    const keep = Math.pow(look.keep, dt);
+    const r2 = radius * radius;
+    const on = pointer.on && performance.now() - pointer.at < 1200;
+    let moving = false;
+    for (let i = 0; i < count; i++) {
+      let ax = (hx[i] - px[i]) * k;
+      let ay = (hy[i] - py[i]) * k;
+      if (on) {
+        const ex = px[i] - pointer.x;
+        const ey = py[i] - pointer.y;
+        const d2 = ex * ex + ey * ey;
+        if (d2 < r2) {
+          const d = Math.sqrt(d2) || 1;
+          const f = (1 - d / radius) ** 2 * cell * 0.55 * dt;
+          ax += (ex / d) * f + pointer.vx * f * 0.04;
+          ay += (ey / d) * f + pointer.vy * f * 0.04;
+        }
+      }
+      vx[i] = (vx[i] + ax) * keep;
+      vy[i] = (vy[i] + ay) * keep;
+      px[i] += vx[i] * dt;
+      py[i] += vy[i] * dt;
+      if (!moving && (Math.abs(vx[i]) > 0.02 || Math.abs(vy[i]) > 0.02 || Math.abs(px[i] - hx[i]) > 0.3 || Math.abs(py[i] - hy[i]) > 0.3)) moving = true;
+    }
+    pointer.vx *= 0.6;
+    pointer.vy *= 0.6;
+    awake = moving || on;
+  }
+
+  function loop(now        )       {
+    raf = 0;
+    if (!running) return;
+    const dt = Math.min(3, Math.max(0.25, (now - (lastFrame || now - 16.7)) / 16.7));
+    lastFrame = now;
+    if (awake || pointer.on) step(dt);
+    draw(now);
+    // At rest only the light moves: fewer frames.
+    if (awake || pointer.on) raf = requestAnimationFrame(loop);
+    else
+      timer = window.setTimeout(
+        () => {
+          lastFrame = 0;
+          raf = requestAnimationFrame(loop);
+        },
+        // Phones: the light moves at half the rate, the battery and the page come first.
+        window.innerWidth < 640 ? FRAME_IDLE_MS * 2 : FRAME_IDLE_MS,
+      );
+  }
+
+  function play()       {
+    if (stopped || !ctx) return;
+    const should = visible && !document.hidden && !reduce.matches;
+    if (should && !running) {
+      running = true;
+      lastFrame = 0;
+      raf = requestAnimationFrame(loop);
+    } else if (!should && running) {
+      running = false;
+      cancelAnimationFrame(raf);
+      clearTimeout(timer);
+    }
+    if (!should) draw(performance.now());
+  }
+
+  function local(e              )                                  {
+    if (!canvas) return null;
+    const r = canvas.getBoundingClientRect();
+    const x = e.clientX - r.left;
+    const y = e.clientY - r.top;
+    return x < -radius || y < -radius || x > r.width + radius || y > r.height + radius ? null : { x, y };
+  }
+
+  const onMove = (e              ) => {
+    if (!visible || reduce.matches) return;
+    const p = local(e);
+    if (!p) {
+      pointer.on = false;
+      return;
+    }
+    if (pointer.on) {
+      pointer.vx = p.x - pointer.x;
+      pointer.vy = p.y - pointer.y;
+    }
+    pointer.x = p.x;
+    pointer.y = p.y;
+    pointer.on = true;
+    pointer.at = performance.now();
+    if (running && !awake) {
+      awake = true;
+      clearTimeout(timer);
+      if (!raf) raf = requestAnimationFrame(loop);
+    }
+  };
+  // A touch, or a click: a splash. Squares around the point jump away and flow back.
+  const onDown = (e              ) => {
+    if (!visible || reduce.matches) return;
+    const p = local(e);
+    if (!p) return;
+    const reach = radius * 1.7;
+    for (let i = 0; i < count; i++) {
+      const ex = px[i] - p.x;
+      const ey = py[i] - p.y;
+      const d = Math.hypot(ex, ey);
+      if (d > reach || d === 0) continue;
+      const f = (1 - d / reach) * cell * 1.6;
+      vx[i] += (ex / d) * f;
+      vy[i] += (ey / d) * f;
+    }
+    awake = true;
+    clearTimeout(timer);
+    if (running && !raf) raf = requestAnimationFrame(loop);
+  };
+  const onLeave = () => {
+    pointer.on = false;
+  };
+  const onVisibility = () => play();
+  const onTheme = () => {
+    readPalette();
+    draw(performance.now());
+  };
+  const io = new IntersectionObserver((entries) => {
+    visible = entries.some((e) => e.isIntersecting);
+    play();
+  });
+  const themeWatch = new MutationObserver(onTheme);
+  let resizeTimer = 0;
+  const ro = new ResizeObserver(() => {
+    const w = el.parentElement?.clientWidth ?? 0;
+    if (w === lastWidth) return;
+    clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(() => {
+      lastWidth = el.parentElement?.clientWidth ?? 0;
+      rebuild();
+    }, 120);
+  });
+
+  function rebuild()       {
+    if (stopped) return;
+    if (options.fit) fitName(el, typeof options.fit === 'function' ? options.fit() : options.fit);
+    const ok = build();
+    el.classList.toggle('is-pixel', ok);
+    if (!ok) {
+      canvas?.remove();
+      canvas = null;
+      ctx = null;
+      return;
+    }
+    draw(performance.now());
+    play();
+  }
+
+  function start()       {
+    if (stopped || !el.isConnected) return;
+    lastWidth = el.parentElement?.clientWidth ?? 0;
+    rebuild();
+    io.observe(el);
+    if (el.parentElement) ro.observe(el.parentElement);
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerdown', onDown, { passive: true });
+    document.documentElement.addEventListener('pointerleave', onLeave);
+    document.addEventListener('visibilitychange', onVisibility);
+    reduce.addEventListener('change', play);
+    darkQuery.addEventListener('change', onTheme);
+    themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  }
+
+  // The size is set at once (no jump later); the pixels come when the page has loaded, the
+  // font is there and the browser has a quiet moment, so they never hold up the first paint.
+  if (options.fit && el.isConnected) fitName(el, typeof options.fit === 'function' ? options.fit() : options.fit);
+  const loaded = new Promise      ((resolve) => {
+    const idle = () =>
+      typeof window.requestIdleCallback === 'function' ? window.requestIdleCallback(() => resolve(), { timeout: 1200 }) : setTimeout(resolve, 200);
+    if (document.readyState === 'complete') idle();
+    else window.addEventListener('load', idle, { once: true });
+  });
+  void loaded.then(() => document.fonts?.ready).then(() => {
+    const cs = getComputedStyle(el);
+    const load = document.fonts?.load?.(`${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`, el.textContent ?? '') ?? Promise.resolve();
+    return load.catch(() => undefined);
+  }).then(() => {
+    // Not on the page yet (the screen is still being built): try on the next frames.
+    let tries = 0;
+    const go = () => {
+      if (stopped) return;
+      if (!el.isConnected) {
+        if (++tries < 240) requestAnimationFrame(go);
+        return;
+      }
+      start();
+    };
+    go();
+  });
+
+  return {
+    stop() {
+      stopped = true;
+      running = false;
+      cancelAnimationFrame(raf);
+      clearTimeout(timer);
+      clearTimeout(resizeTimer);
+      io.disconnect();
+      ro.disconnect();
+      themeWatch.disconnect();
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerdown', onDown);
+      document.documentElement.removeEventListener('pointerleave', onLeave);
+      document.removeEventListener('visibilitychange', onVisibility);
+      reduce.removeEventListener('change', play);
+      darkQuery.removeEventListener('change', onTheme);
+      canvas?.remove();
+      el.classList.remove('is-pixel');
+      if (ownField) delete el.dataset.field;
+    },
+  };
+}
+
+/**
+ * A decorative wordmark for the footer scene: the name, very large, in glowing pixels.
+ * Hidden from screen readers (the footer names the company in text). Returns the element;
+ * the pixels start once it is on the page.
+ */
+function createPixelWordmark(name        )              {
+  const host = document.createElement('div');
+  host.className = 'pixel-wordmark';
+  host.setAttribute('aria-hidden', 'true');
+  const text = document.createElement('span');
+  text.className = 'pixel-wordmark__text';
+  text.dir = 'auto';
+  text.textContent = name;
+  host.append(text);
+  attachPixelName(text, {
+    variant: 'footer',
+    fit: () => ({ max: 420, min: 32, maxLines: 2, oneLineFrom: 56, maxHeight: Math.max(160, Math.min(420, window.innerHeight * 0.42)) }),
+  });
+  return host;
+}
+
+// The pointer lights what it passes over. On a card, a control or a link tile the edge
+// nearest to the pointer lights up in the accent in two pixel steps, and inside a card a small
+// pool of pixels follows the pointer under the text (components.css draws both from the
+// --px-x / --px-y this module sets). The field behind the page has the ring and trail; this
+// is the same light where the pointer meets the page's things, so it never just passes under
+// them.
+//
+// One listener for the whole page, only for a mouse or a pen that can hover. Nothing happens
+// on touch, and under prefers-reduced-motion the light still follows (it is not motion, it is
+// where the pointer is) but without its fade.
+
+// What can be lit: everything with a stepped edge that a visitor reads or presses.
+const LIT = '.card, .chip, .btn, .field, .install, .link-tile, .fact, .menu, .px';
+
+                               
+               
+ 
+
+function startPointerLight(root                         = document)               {
+  const hover = matchMedia('(hover: hover) and (pointer: fine)');
+  let current                     = null;
+  let queued = false;
+  let lastX = 0;
+  let lastY = 0;
+
+  function clear()       {
+    if (!current) return;
+    current.style.removeProperty('--px-x');
+    current.style.removeProperty('--px-y');
+    current.removeAttribute('data-lit');
+    current = null;
+  }
+
+  function apply()       {
+    queued = false;
+    if (!current) return;
+    const r = current.getBoundingClientRect();
+    current.style.setProperty('--px-x', `${Math.round(lastX - r.left)}px`);
+    current.style.setProperty('--px-y', `${Math.round(lastY - r.top)}px`);
+  }
+
+  const onMove = (e       ) => {
+    const ev = e                ;
+    if (!hover.matches || ev.pointerType === 'touch') return;
+    // The innermost lit thing wins, except that a card stays lit while the pointer is on a
+    // tag or a link inside it.
+    const target = (ev.target                  )?.closest?.(LIT)                      ;
+    const el = target && target.closest('.card') && !target.matches('.btn, .link-tile') ? (target.closest('.card')               ) : target;
+    if (el !== current) {
+      clear();
+      current = el;
+      current?.setAttribute('data-lit', '');
+    }
+    lastX = ev.clientX;
+    lastY = ev.clientY;
+    if (current && !queued) {
+      queued = true;
+      requestAnimationFrame(apply);
+    }
+  };
+  const onLeave = () => clear();
+
+  root.addEventListener('pointermove', onMove, { passive: true });
+  document.documentElement.addEventListener('pointerleave', onLeave);
+  return {
+    stop() {
+      root.removeEventListener('pointermove', onMove);
+      document.documentElement.removeEventListener('pointerleave', onLeave);
+      clear();
+    },
+  };
+}
+
+// Pixel icons for links, on a 12 × 12 grid (shown at 24 px, two screen pixels per pixel), in
+// the same pixel language as the marks and the interface icons. The icon follows what the link
+// leads to: first the address (a GitHub page, a Discord invite, a Telegram channel, a YouTube
+// video, LinkedIn, X, an email address), then the kind from the data (site, docs, github,
+// download, paper, video, community, social), and a plain link icon for anything else.
+// Only the hosts are recognised; nothing about a particular company is written here.
+
+const LINK_ICONS = {
+  site: [
+    '....####....',
+    '..##.##.##..',
+    '.#..#..#..#.',
+    '.#..#..#..#.',
+    '############',
+    '#...#..#...#',
+    '#...#..#...#',
+    '############',
+    '.#..#..#..#.',
+    '.#..#..#..#.',
+    '..##.##.##..',
+    '....####....',
+  ],
+  docs: [
+    '............',
+    '.####..####.',
+    '#....##....#',
+    '#.##.##.##.#',
+    '#....##....#',
+    '#.##.##.##.#',
+    '#....##....#',
+    '#.##.##.##.#',
+    '#....##....#',
+    '######.#####',
+    '.....##.....',
+    '............',
+  ],
+  paper: [
+    '.######.....',
+    '.#....##....',
+    '.#....#.#...',
+    '.#....####..',
+    '.#.......#..',
+    '.#.#####.#..',
+    '.#.......#..',
+    '.#.#####.#..',
+    '.#.......#..',
+    '.#.###...#..',
+    '.#.......#..',
+    '.#########..',
+  ],
+  download: [
+    '.....##.....',
+    '.....##.....',
+    '.....##.....',
+    '.....##.....',
+    '..#..##..#..',
+    '..##.##.##..',
+    '...######...',
+    '....####....',
+    '.....##.....',
+    '##........##',
+    '##........##',
+    '############',
+  ],
+  video: [
+    '............',
+    '############',
+    '#..........#',
+    '#...#......#',
+    '#...###....#',
+    '#...#####..#',
+    '#...#####..#',
+    '#...###....#',
+    '#...#......#',
+    '#..........#',
+    '############',
+    '............',
+  ],
+  community: [
+    '########....',
+    '#......#....',
+    '#.####.#....',
+    '#......####.',
+    '#.##...#..#.',
+    '###.####..##',
+    '..#.#.....##',
+    '....#.##..##',
+    '....#.....##',
+    '....####.###',
+    '.......#.#..',
+    '.......##...',
+  ],
+  social: [
+    '....####....',
+    '...######...',
+    '...######...',
+    '...######...',
+    '....####....',
+    '............',
+    '..########..',
+    '.##########.',
+    '############',
+    '############',
+    '############',
+    '............',
+  ],
+  github: [
+    '..##....##..',
+    '..###..###..',
+    '..########..',
+    '.##########.',
+    '.##..##..##.',
+    '.##..##..##.',
+    '.##########.',
+    '..########..',
+    '...######...',
+    '#.##.##.##..',
+    '.##..##..##.',
+    '....#..#....',
+  ],
+  discord: [
+    '............',
+    '..##....##..',
+    '.##########.',
+    '.##########.',
+    '############',
+    '###..##..###',
+    '###..##..###',
+    '############',
+    '############',
+    '.###....###.',
+    '..#......#..',
+    '............',
+  ],
+  telegram: [
+    '............',
+    '..........##',
+    '........####',
+    '......###.##',
+    '....###..##.',
+    '..###...###.',
+    '####...#.##.',
+    '..###.#..##.',
+    '....##...#..',
+    '....#.#.##..',
+    '....#..##...',
+    '............',
+  ],
+  youtube: [
+    '............',
+    '............',
+    '.##########.',
+    '############',
+    '####.#######',
+    '####..######',
+    '####...#####',
+    '####..######',
+    '####.#######',
+    '############',
+    '.##########.',
+    '............',
+  ],
+  linkedin: [
+    '.##########.',
+    '############',
+    '##..########',
+    '############',
+    '##..#....###',
+    '##..#..#..##',
+    '##..#..##.##',
+    '##..#..##.##',
+    '##..#..##.##',
+    '##..#..##.##',
+    '############',
+    '.##########.',
+  ],
+  x: [
+    '##........##',
+    '.##......##.',
+    '..##....##..',
+    '...##..##...',
+    '....####....',
+    '.....##.....',
+    '....####....',
+    '...##..##...',
+    '..##....##..',
+    '.##......##.',
+    '##........##',
+    '............',
+  ],
+  mail: [
+    '............',
+    '############',
+    '##........##',
+    '#.#......#.#',
+    '#..#....#..#',
+    '#...#..#...#',
+    '#....##....#',
+    '#..........#',
+    '#..........#',
+    '#..........#',
+    '############',
+    '............',
+  ],
+  link: [
+    '............',
+    '......####..',
+    '.....#....#.',
+    '.....#....#.',
+    '..####....#.',
+    '.#...#.##.#.',
+    '.#.##.#...#.',
+    '.#....####..',
+    '.#....#.....',
+    '.#....#.....',
+    '..####......',
+    '............',
+  ],
+  arrow: [
+    '............',
+    '............',
+    '....######..',
+    '........##..',
+    '.......#.#..',
+    '......#..#..',
+    '.....#...#..',
+    '....#.......',
+    '...#........',
+    '..#.........',
+    '............',
+    '............',
+  ],
+}         ;
+
+                                                   
+
+// Hosts that have their own icon. Matched on the end of the host name.
+const HOSTS                                = [
+  [/(^|\.)github\.com$/, 'github'],
+  [/(^|\.)(discord\.gg|discord\.com|discordapp\.com)$/, 'discord'],
+  [/(^|\.)(t\.me|telegram\.me|telegram\.org)$/, 'telegram'],
+  [/(^|\.)(youtube\.com|youtu\.be)$/, 'youtube'],
+  [/(^|\.)linkedin\.com$/, 'linkedin'],
+  [/(^|\.)(x\.com|twitter\.com)$/, 'x'],
+];
+
+const KINDS                               = {
+  site: 'site',
+  docs: 'docs',
+  github: 'github',
+  download: 'download',
+  paper: 'paper',
+  video: 'video',
+  community: 'community',
+  social: 'social',
+};
+
+/** Which icon a link gets: from its address when the host is known, otherwise from its kind. */
+function linkIconName(kind                           , href                           )               {
+  const url = (href ?? '').trim();
+  if (/^mailto:/i.test(url)) return 'mail';
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    for (const [re, name] of HOSTS) if (re.test(host)) return name;
+  } catch {
+    // Not an absolute address: the kind decides.
+  }
+  return KINDS[(kind ?? '').toLowerCase()] ?? 'link';
+}
+
+/** SVG markup of a link icon. Decorative: the link's own text names it. */
+function linkIconSVG(name              , className = 'icon icon--l')         {
+  let d = '';
+  (LINK_ICONS[name] ?? LINK_ICONS.link).forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) if (row[x] === '#') d += `M${x} ${y}h1v1h-1z`;
+  });
+  const cls = className.replace(/[^\w\s-]/g, '');
+  return `<svg class="${cls}" viewBox="0 0 12 12" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><path d="${d}"/></svg>`;
+}
+
+function fromMarkup(markup        )          {
+  const t = document.createElement('template');
+  t.innerHTML = markup;
+  return t.content.firstElementChild ;
+}
+
+                                  
+                                                       
+                       
+                                                                                     
+                       
+ 
+
+/**
+ * Turns a link the screen already made safe (its href checked, its text set as text) into a
+ * link tile: the pixel icon on a small plate, the label, the note under it and, for a link that
+ * leaves the site, the external mark. Returns the same element.
+ */
+function linkTile(anchor                   , options                  = {})                    {
+  const label = anchor.textContent ?? '';
+  const href = anchor.getAttribute('href') ?? '';
+  anchor.classList.add('link-tile');
+  anchor.replaceChildren();
+  const plate = document.createElement('span');
+  plate.className = 'link-tile__icon';
+  plate.append(fromMarkup(linkIconSVG(linkIconName(options.kind, href))));
+  const text = document.createElement('span');
+  text.className = 'link-tile__text';
+  const name = document.createElement('span');
+  name.className = 'link-tile__label';
+  name.dir = 'auto';
+  name.textContent = label;
+  text.append(name);
+  if (options.note) {
+    const note = document.createElement('span');
+    note.className = 'link-tile__note';
+    note.dir = 'auto';
+    note.textContent = options.note;
+    text.append(note);
+  }
+  anchor.append(plate, text);
+  if (href && !/^mailto:/i.test(href)) {
+    const out = document.createElement('span');
+    out.className = 'link-tile__out';
+    out.append(fromMarkup(linkIconSVG('arrow', 'icon')));
+    anchor.append(out);
+  }
+  return anchor;
+}
+
+// The footer as a place: the company's name, very large, in glowing pixels standing on a strip
+// of pixel ground in the dawn (the pixel field draws the dawn behind it); the company mark
+// stands on the ground like a landmark, and a few project marks walk across in front of the
+// name, stepping between their two frames. The pointer pushes the name's pixels aside like
+// water; when it passes over a walker, the walker hops. Only a handful walk (the caller picks
+// them, up to five); the footer never lines up every project.
 //
 // Decorative and hidden from screen readers. It listens to the pointer on `listenOn` (the
 // footer) and never takes clicks. Walking pauses when the scene is off screen; under reduced
 // motion the marks stand still in a row.
+
 
 
 const MAX_WALKERS = 5;
@@ -1375,6 +2550,14 @@ function createFooterScene(options                    )              {
   scene.setAttribute('aria-hidden', 'true');
   // The pixel field draws a glow rising from this scene's ground: an evening sky behind the walkers.
   scene.dataset.field = 'horizon';
+
+  // The name stands on the ground, behind the walkers.
+  if (options.companyName) {
+    const name = createPixelWordmark(options.companyName);
+    name.classList.add('walk__name');
+    scene.append(name);
+    scene.classList.add('walk--named');
+  }
 
   const track = document.createElement('div');
   track.className = 'walk__track';
@@ -1428,5 +2611,5 @@ function createFooterScene(options                    )              {
   return scene;
 }
 
-window.Kit = { pixelIcon, projectMarkSVG, createProjectMark, companyMarkSVG, emptyMarkSVG, markSpec, PIGMENTS, pixelNumberSVG, createStatusChip, createInstallBlock, pixelBurst, statePictureSVG, startPixelField, revealText, createFooterScene };
+window.Kit = { pixelIcon, projectMarkSVG, createProjectMark, companyMarkSVG, emptyMarkSVG, markSpec, PIGMENTS, pixelNumberSVG, createStatusChip, createInstallBlock, pixelBurst, statePictureSVG, statePictureRows, startPixelField, attachPixelName, createPixelWordmark, fitName, heroFit, startPointerLight, linkIconName, linkIconSVG, linkTile, createFooterScene };
 })();

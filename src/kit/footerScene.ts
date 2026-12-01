@@ -1,12 +1,15 @@
-// The footer as a place: a strip of pixel ground with the company mark standing on it like a
-// landmark, and a few project marks walking across, stepping between their two frames. When the
-// pointer passes over a walker, it hops. Only a handful walk (the caller picks them, up to
-// five); the footer never lines up every project.
+// The footer as a place: the company's name, very large, in glowing pixels standing on a strip
+// of pixel ground in the dawn (the pixel field draws the dawn behind it); the company mark
+// stands on the ground like a landmark, and a few project marks walk across in front of the
+// name, stepping between their two frames. The pointer pushes the name's pixels aside like
+// water; when it passes over a walker, the walker hops. Only a handful walk (the caller picks
+// them, up to five); the footer never lines up every project.
 //
 // Decorative and hidden from screen readers. It listens to the pointer on `listenOn` (the
 // footer) and never takes clicks. Walking pauses when the scene is off screen; under reduced
 // motion the marks stand still in a row.
 
+import { createPixelWordmark } from './pixelName';
 import { companyMarkSVG, projectMarkSVG } from './projectMark';
 
 export interface FooterSceneOptions {
@@ -32,6 +35,14 @@ export function createFooterScene(options: FooterSceneOptions): HTMLElement {
   scene.setAttribute('aria-hidden', 'true');
   // The pixel field draws a glow rising from this scene's ground: an evening sky behind the walkers.
   scene.dataset.field = 'horizon';
+
+  // The name stands on the ground, behind the walkers.
+  if (options.companyName) {
+    const name = createPixelWordmark(options.companyName);
+    name.classList.add('walk__name');
+    scene.append(name);
+    scene.classList.add('walk--named');
+  }
 
   const track = document.createElement('div');
   track.className = 'walk__track';

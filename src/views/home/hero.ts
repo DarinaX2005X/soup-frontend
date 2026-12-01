@@ -1,10 +1,10 @@
-// First screen: the company itself. Its name, what it does in one line and one way on, to
-// the projects. The tagline says what the company does; when the data has none, the first
-// thought of the about text says it instead. The about text is read in full in the footer,
-// so the first screen does not say the same thing twice. The text is centred; the living pixel
+// First screen: the company itself. Its name, what it does in one line (the tagline), the
+// first thought of its about text, which says the same in plainer words, and one way on, to
+// the projects. The rest of the about text is in the footer (splitAbout), so the first screen
+// and the footer never say the same thing twice. The text is centred; the living pixel
 // field behind the page (src/kit/pixelField.ts) reads the marks on this section: loud light
 // around it, a clear field under the text. The text reads the same without it.
-import type { Site } from '../../data';
+import { splitAbout, type Site } from '../../data';
 import { dataText, h } from '../../dom';
 import { revealText } from '../../kit';
 
@@ -13,7 +13,9 @@ const DISPLAY_NAME_UP_TO = 28;
 
 export function renderHero(site: Site, browse: () => void): HTMLElement {
   const { company, projects } = site;
-  const lead = company.tagline || firstThought(company.about);
+  const { thought } = splitAbout(company.about);
+  const lead = company.tagline || thought;
+  const about = company.tagline ? thought : '';
 
   const action = h(
     'a',
@@ -44,6 +46,7 @@ export function renderHero(site: Site, browse: () => void): HTMLElement {
         { class: 'home-hero__text', 'data-field': 'calm' },
         title,
         lead && dataText('p', lead, { class: 'home-hero__lead t-lead' }),
+        about && dataText('p', about, { class: 'home-hero__about t-body t-quiet' }),
         projects.length > 0 && h('div', { class: 'home-hero__action' }, action),
       ),
     ),
@@ -83,18 +86,4 @@ function oneLine(element: HTMLElement): boolean {
   range.selectNodeContents(element);
   const lines = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)));
   return lines.size <= 1;
-}
-
-/**
- * The first thought of the about text: its first sentence, or two when the first is too
- * short to say anything. Falls back to the whole first paragraph.
- */
-function firstThought(about: string[]): string {
-  const first = about[0] ?? '';
-  if (!first || typeof Intl.Segmenter !== 'function') return first;
-  const sentences = [...new Intl.Segmenter(undefined, { granularity: 'sentence' }).segment(first)]
-    .map((s) => s.segment.trim())
-    .filter(Boolean);
-  if (sentences.length === 0) return first;
-  return sentences[0].length < 60 && sentences[1] ? `${sentences[0]} ${sentences[1]}` : sentences[0];
 }

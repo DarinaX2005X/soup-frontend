@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeSite, resolveImage, SiteFormatError } from '../../src/data/normalize';
+import { formatDate } from '../../src/data/projects';
+import { groupByStatus } from '../../src/data/status';
 import type { Project } from '../../src/data/types';
 import publicSite from '../../public/site.json';
 import stressSite from '../fixtures/site.stress.json';
@@ -44,7 +46,7 @@ describe('normalizeSite', () => {
     });
   });
 
-  it('drops a parent that does not exist or points to itself', () => {
+  it('keeps a parent that does not exist or points to itself as text, not as a link', () => {
     const site = normalizeSite(
       {
         company: { name: 'Co' },
@@ -56,10 +58,10 @@ describe('normalizeSite', () => {
       },
       SITE_URL,
     );
-    expect(site.projects.map((p) => [p.id, p.parentId])).toEqual([
-      ['a', null],
-      ['b', null],
-      ['c', 'a'],
+    expect(site.projects.map((p) => [p.id, p.parentId, p.parentText])).toEqual([
+      ['a', null, 'no-such-project'],
+      ['b', null, 'b'],
+      ['c', 'a', ''],
     ]);
   });
 
@@ -72,9 +74,42 @@ describe('normalizeSite', () => {
     expect(kinds.indexOf('other')).toBeLessThan(kinds.indexOf('archived'));
   });
 
-  it('accepts known statuses written differently', () => {
-    expect(project({ status: 'In development' }).status.kind).toBe('in_development');
-    expect(project({ status: 'RELEASED' }).status.kind).toBe('released');
+  it('shows any value other than the four of the brief exactly as given', () => {
+    // The brief: "released, beta, in_development, archived. Any other value is shown as given."
+    for (const raw of ['RELEASED', 'In development', 'in-development', 'Released ', 'paused']) {
+      const status = project({ status: raw }).status;
+      expect(status.kind, raw).toBe('other');
+      expect(status.label, raw).toBe(raw.trim());
+    }
+    expect(project({ status: 'released' }).status).toMatchObject({ kind: 'released', label: 'Ready to use' });
+    expect(project({ status: 'in_development' }).status.kind).toBe('in_development');
+  });
+
+  it('puts every status the site has no word for into one group, named by it when there is one', () => {
+    const site = normalizeSite(
+      {
+        company: { name: 'Co' },
+        projects: [
+          { id: 'a', name: 'A', status: 'RELEASED' },
+          { id: 'b', name: 'B', status: 'paused' },
+          { id: 'c', name: 'C', status: 'beta' },
+        ],
+      },
+      SITE_URL,
+    );
+    const groups = groupByStatus(site.projects);
+    expect(groups.map((g) => [g.kind, g.label, g.projects.length])).toEqual([
+      ['beta', 'In beta', 1],
+      ['other', 'Other statuses', 2],
+    ]);
+    expect(groupByStatus(site.projects.filter((p) => p.id === 'a'))[0].label).toBe('RELEASED');
+  });
+
+  it('keeps a date that cannot be read as the text it is', () => {
+    expect(project({ updated: 'not a date' }).updated).toBe('not a date');
+    expect(formatDate('not a date')).toEqual({ text: 'not a date', iso: null });
+    expect(formatDate('2026-02-31')).toEqual({ text: '2026-02-31', iso: null });
+    expect(formatDate('2026-11-20').iso).toBe('2026-11-20');
   });
 
   it('keeps HTML as plain text and makes unsafe links unclickable', () => {
@@ -157,7 +192,7 @@ describe('normalizeSite', () => {
 
 describe('resolveImage', () => {
   it('resolves paths next to site.json as local files', () => {
-    expect(resolveImage('images/a.svg', SITE_URL)).toEqual({ kind: 'local', src: 'http://127.0.0.1:8000/images/a.svg' });
+    expect(resolveImage('images/a.svg', SITE_URL)).toEqual({ kind: 'local', src: 'http://127.0.0.1:8000/images/a.svg', raw: 'images/a.svg' });
   });
 
   it('marks other hosts as external so they are not loaded with the page', () => {
@@ -165,15 +200,16 @@ describe('resolveImage', () => {
       kind: 'external',
       url: 'https://cdn.example.com/a.png',
       host: 'cdn.example.com',
+      raw: 'https://cdn.example.com/a.png',
     });
-    expect(resolveImage('//cdn.example.com/a.png', SITE_URL)).toMatchObject({ kind: 'external' });
+    expect(resolveImage('//cdn.example.com/a.png', SITE_URL)).toMatchObject({ kind: 'external', raw: '//cdn.example.com/a.png' });
   });
 
-  it('allows inline data images and refuses other schemes', () => {
+  it('allows inline data images and keeps other schemes only as text to show', () => {
     expect(resolveImage('data:image/png;base64,AAAA', SITE_URL)).toMatchObject({ kind: 'local' });
-    expect(resolveImage('javascript:alert(1)', SITE_URL)).toBeNull();
-    expect(resolveImage('data:text/html,<script>', SITE_URL)).toBeNull();
-    expect(resolveImage('file:///etc/passwd', SITE_URL)).toBeNull();
+    for (const value of ['javascript:alert(1)', 'data:text/html,<script>', 'file:///etc/passwd']) {
+      expect(resolveImage(value, SITE_URL)).toEqual({ kind: 'unusable', raw: value });
+    }
     expect(resolveImage('', SITE_URL)).toBeNull();
   });
 });

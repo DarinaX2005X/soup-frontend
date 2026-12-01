@@ -8,14 +8,12 @@
 // back with the filters it had, scrolled to the card of the project just left. The browser's
 // own scroll restoration is off because the screens are redrawn on every route change.
 //
-// The pixel change between screens plays only for a link the visitor pressed (a click or
-// Enter), and never over a change that is still running. An address typed or changed by a
-// script, the browser's back and forward buttons and a second press during a change all
-// draw the new screen at once.
+// The new screen is drawn at once, in the same frame as the route change, and its content
+// comes in with a short calm fade (shell.css). There is no view transition between screens:
+// nothing can pile up when addresses change quickly one after another.
 
 import { homeHref, parseHash, projectHref } from '../router';
-import { reducedMotion } from './kitDom';
-import { cancelFront, frontRunning, startFront } from './pixelFront';
+import { cancelFront } from './pixelFront';
 
 /** The link the visitor followed: its href, and which of the links with that href it was. */
 interface Via {
@@ -40,11 +38,6 @@ const leftScreens = new Map<string, Left>();
 let followed: (Via & { arrival: Arrival }) | null = null;
 // The list as it was last left: its address with the filters, and how far it was scrolled.
 let lastHome: { hash: string; scrollY: number } | null = null;
-
-const SCREEN_MS = 640;
-// A press older than this did not cause the route change that follows it.
-const PRESS_MS = 1000;
-let pressed: { x: number; y: number; at: number } | null = null;
 
 const screenKey = (hash: string) => (hash === '' || hash === '#' ? '#/' : hash);
 const linksTo = (href: string) => document.querySelectorAll<HTMLElement>(`#app a[href="${CSS.escape(href)}"]`);
@@ -80,12 +73,6 @@ export function watchNavigation(): void {
       const plain = event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
       if (!link || !plain || event.defaultPrevented) return;
       const href = link.getAttribute('href')!;
-      // The next screen grows from here: the pointer, or the middle of the link from a keyboard.
-      const box = link.getBoundingClientRect();
-      pressed =
-        event.detail > 0
-          ? { x: event.clientX, y: event.clientY, at: performance.now() }
-          : { x: box.left + box.width / 2, y: box.top + box.height / 2, at: performance.now() };
       // A link to the screen already shown does not change the hash, so nothing follows.
       if (screenKey(href) === screenKey(location.hash)) return;
       let arrival: Arrival = { kind: 'forward' };
@@ -172,81 +159,16 @@ export function wireSkipLink(link: HTMLAnchorElement, app: HTMLElement): void {
 }
 
 /**
- * The point the change grows from, when the visitor's own press caused it: the pointer, or
- * the middle of the link pressed from the keyboard. Null for every other route change.
+ * Draws the next screen at once. A theme change still growing from its button is ended
+ * first, so the new screen is never drawn under an old snapshot.
  */
-function takePress(): { x: number; y: number } | null {
-  const recent = pressed && performance.now() - pressed.at < PRESS_MS ? pressed : null;
-  pressed = null;
-  return recent;
-}
-
-/**
- * Draws the next screen. When the visitor pressed a link, view transitions exist, motion is
- * allowed and no other change is running, the new screen grows over the old one as a front
- * of pixels from what was pressed (pixelFront.ts), the header stays still, and a project's
- * mark travels between its card and its page (`fromId`: project of the screen being left,
- * `toId`: of the next one). Otherwise the screen is drawn at once, and a change still
- * running is ended first.
- */
-export function changeScreen(update: () => void, fromId: string | null, toId: string | null): void {
-  const press = takePress();
-  if (!press || frontRunning() || !document.startViewTransition || reducedMotion()) {
-    cancelFront();
-    update();
-    return;
-  }
-  const before = toId ? markNear(toId) : fromId ? heroMark() : null;
-  name(before, 'project-mark');
-  // The header holds still only when it is on screen on both sides; otherwise it would
-  // slide in from above the window.
-  const header = document.querySelector<HTMLElement>('.site-header');
-  const onScreen = () => (header?.getBoundingClientRect().bottom ?? 0) > 0;
-  name(onScreen() ? header : null, 'site-header');
-
-  let after: HTMLElement | null = null;
-  const transition = startFront(
-    'page',
-    () => {
-      name(before, '');
-      update();
-      after = toId ? heroMark() : fromId ? markNear(fromId) : null;
-      // The mark flies only to a place the visitor sees; otherwise it simply goes.
-      if (after && !inView(after)) after = null;
-      if (before) name(after, 'project-mark');
-      if (!onScreen()) name(header, '');
-    },
-    { ...press, duration: SCREEN_MS },
-  );
-  transition.finished.finally(() => {
-    name(after, '');
-    name(header, '');
-  });
-}
-
-function inView(element: HTMLElement): boolean {
-  const box = element.getBoundingClientRect();
-  return box.bottom > 0 && box.top < innerHeight && box.right > 0 && box.left < innerWidth;
-}
-
-function name(element: HTMLElement | null, value: string): void {
-  if (element) element.style.viewTransitionName = value;
-}
-
-/**
- * The mark shown next to a link to the project: in its card on home, or beside a parent or
- * child link. Links without a mark (a breadcrumb, a line of text) are skipped.
- */
-function markNear(id: string): HTMLElement | null {
-  for (const link of linksTo(projectHref(id))) {
-    const holder = link.closest('.card, li') ?? link;
-    const mark = holder.querySelector<HTMLElement>('.mark, .mark-img');
-    if (mark) return mark;
-  }
-  return null;
-}
-
-/** The project's own large mark at the top of its page. */
-function heroMark(): HTMLElement | null {
-  return document.querySelector<HTMLElement>('#app main .pp-intro .mark, #app main .pp-intro .mark-img');
+export function changeScreen(update: () => void): void {
+  cancelFront();
+  update();
+  const main = document.querySelector<HTMLElement>('#app > main');
+  if (!main) return;
+  // The calm entrance of the new content (shell.css); restarted for every screen.
+  main.classList.remove('is-entering');
+  void main.offsetWidth;
+  main.classList.add('is-entering');
 }

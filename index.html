@@ -22,12 +22,13 @@
          when the script fills them (src/shell/header.ts). -->
     <a class="skip-link" href="#app">Skip to content</a>
     <header class="site-header"><div class="container site-header__bar"></div></header>
-    <div id="app">
-      <div class="container loading" role="status">
-        <span class="status__meter" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span class="t-label">Loading the projects</span>
-      </div>
+    <!-- Shown until the data arrives. #app has no box until then, so when the header grows
+         to fit a long company name, nothing that was on screen is pushed down. -->
+    <div class="container loading" id="loading" role="status">
+      <span class="status__meter" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="t-label">Loading the projects</span>
     </div>
+    <div id="app" hidden></div>
     <noscript><p class="container">This site needs JavaScript to show its projects.</p></noscript>
   </body>
 </html>

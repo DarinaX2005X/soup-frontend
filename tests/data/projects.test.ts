@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeSite } from '../../src/data/normalize';
 import { filterOptions, filterProjects, findProject, formatDate, getChildren, getParent } from '../../src/data/projects';
-import { groupByStatus, statusSummary } from '../../src/data/status';
+import { groupByStatus, OTHER_GROUP, statusSummary } from '../../src/data/status';
 import publicSite from '../../public/site.json';
 import stressSite from '../fixtures/site.stress.json';
 
@@ -21,7 +21,7 @@ describe('status groups', () => {
   it('gives every project exactly one group', () => {
     const groups = groupByStatus(acme.projects);
     expect(groups.flatMap((g) => g.projects)).toHaveLength(acme.projects.length);
-    expect(groups.map((g) => g.key)).toEqual(['released', 'beta', 'in_development', 'sunset_2027', 'archived']);
+    expect(groups.map((g) => g.key)).toEqual(['released', 'beta', 'in_development', OTHER_GROUP, 'archived']);
   });
 });
 
@@ -59,7 +59,20 @@ describe('filterProjects', () => {
     expect(filterProjects(soup.projects, { status: 'beta' }).map((p) => p.id)).toEqual(['soup-wall', 'layer-streaming']);
     expect(filterProjects(soup.projects, { status: 'beta', category: 'Research' }).map((p) => p.id)).toEqual(['layer-streaming']);
     expect(filterProjects(soup.projects, { tag: 'Fine-tuning' })).toHaveLength(2);
-    expect(filterProjects(acme.projects, { status: 'sunset_2027' })).toHaveLength(1);
+    expect(filterProjects(acme.projects, { status: OTHER_GROUP })).toHaveLength(1);
+  });
+
+  it('gives every status outside the four of the brief one filter, named as given when there is one', () => {
+    const odd = normalizeSite(
+      { company: { name: 'Co' }, projects: [{ id: 'a', name: 'A', status: 'RELEASED' }, { id: 'b', name: 'B', status: 'paused' }, { id: 'c', name: 'C', status: 'released' }] },
+      'http://127.0.0.1:8000/site.json',
+    );
+    expect(filterOptions(odd.projects).statuses.map((s) => [s.value, s.label, s.count])).toEqual([
+      ['released', 'Ready to use', 1],
+      [OTHER_GROUP, 'Other statuses', 2],
+    ]);
+    expect(filterOptions(odd.projects.filter((p) => p.id === 'a')).statuses[0].label).toBe('RELEASED');
+    expect(filterProjects(odd.projects, { status: OTHER_GROUP }).map((p) => p.id).sort()).toEqual(['a', 'b']);
   });
 });
 

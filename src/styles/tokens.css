@@ -21,7 +21,7 @@
 
 :root {
   /* Type */
-  --font-sans: 'Geologica', 'Geologica Fallback', system-ui, -apple-system, 'Segoe UI', 'Noto Sans',
+  --font-sans: 'Geist', 'Geist Fallback', system-ui, -apple-system, 'Segoe UI', 'Noto Sans',
     'Noto Sans Arabic', 'Noto Sans CJK SC', sans-serif;
   --font-mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
   --w-regular: 400;
@@ -96,6 +96,11 @@
   /* Project mark pigments: same in both themes, the tile carries its own light. */
   --pigment-sprite: #fff7ec;
 
+  /* Card material: the halftone shade in a card's lower right corner, one per theme
+     (colours are baked into the images; --card-grain picks the one for the theme). */
+  --card-grain-light: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='84'%3E%3Cpath fill='%23e5d8c6' d='M128 20h2v2h-2zM116 26h2v2h-2zM122 26h2v2h-2zM128 26h2v2h-2zM104 32h2v2h-2zM110 32h2v2h-2zM116 32h2v2h-2zM122 32h2v2h-2zM128 32h2v2h-2zM92 38h2v2h-2zM98 38h2v2h-2zM104 38h2v2h-2zM110 38h2v2h-2zM116 38h2v2h-2zM122 38h2v2h-2zM128 38h2v2h-2zM74 44h2v2h-2zM80 44h2v2h-2zM86 44h2v2h-2zM92 44h2v2h-2zM98 44h2v2h-2zM104 44h2v2h-2zM110 44h2v2h-2zM116 44h2v2h-2zM122 44h2v2h-2zM128 44h2v2h-2zM62 50h2v2h-2zM68 50h2v2h-2zM74 50h2v2h-2zM80 50h2v2h-2zM86 50h2v2h-2zM92 50h2v2h-2zM98 50h2v2h-2zM104 50h2v2h-2zM110 50h2v2h-2zM116 50h2v2h-2zM122 50h2v2h-2zM128 50h2v2h-2zM50 56h2v2h-2zM56 56h2v2h-2zM62 56h2v2h-2zM68 56h2v2h-2zM74 56h2v2h-2zM80 56h2v2h-2zM86 56h2v2h-2zM92 56h2v2h-2zM98 56h2v2h-2zM104 56h2v2h-2zM110 56h2v2h-2zM116 56h2v2h-2zM122 56h2v2h-2zM127 55h4v4h-4zM32 62h2v2h-2zM38 62h2v2h-2zM44 62h2v2h-2zM50 62h2v2h-2zM56 62h2v2h-2zM62 62h2v2h-2zM68 62h2v2h-2zM74 62h2v2h-2zM80 62h2v2h-2zM86 62h2v2h-2zM92 62h2v2h-2zM98 62h2v2h-2zM104 62h2v2h-2zM110 62h2v2h-2zM115 61h4v4h-4zM121 61h4v4h-4zM127 61h4v4h-4zM20 68h2v2h-2zM26 68h2v2h-2zM32 68h2v2h-2zM38 68h2v2h-2zM44 68h2v2h-2zM50 68h2v2h-2zM56 68h2v2h-2zM62 68h2v2h-2zM68 68h2v2h-2zM74 68h2v2h-2zM80 68h2v2h-2zM86 68h2v2h-2zM92 68h2v2h-2zM97 67h4v4h-4zM103 67h4v4h-4zM109 67h4v4h-4zM115 67h4v4h-4zM121 67h4v4h-4zM127 67h4v4h-4zM8 74h2v2h-2zM14 74h2v2h-2zM20 74h2v2h-2zM26 74h2v2h-2zM32 74h2v2h-2zM38 74h2v2h-2zM44 74h2v2h-2zM50 74h2v2h-2zM56 74h2v2h-2zM62 74h2v2h-2zM68 74h2v2h-2zM74 74h2v2h-2zM80 74h2v2h-2zM85 73h4v4h-4zM91 73h4v4h-4zM97 73h4v4h-4zM103 73h4v4h-4zM109 73h4v4h-4zM115 73h4v4h-4zM121 73h4v4h-4zM127 73h4v4h-4zM2 80h2v2h-2zM8 80h2v2h-2zM14 80h2v2h-2zM20 80h2v2h-2zM26 80h2v2h-2zM32 80h2v2h-2zM38 80h2v2h-2zM44 80h2v2h-2zM50 80h2v2h-2zM56 80h2v2h-2zM62 80h2v2h-2zM68 80h2v2h-2zM73 79h4v4h-4zM79 79h4v4h-4zM85 79h4v4h-4zM91 79h4v4h-4zM97 79h4v4h-4zM103 79h4v4h-4zM109 79h4v4h-4zM115 79h4v4h-4zM121 79h4v4h-4zM127 79h4v4h-4z'/%3E%3C/svg%3E");
+  --card-grain-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='84'%3E%3Cpath fill='%2316110e' d='M128 20h2v2h-2zM116 26h2v2h-2zM122 26h2v2h-2zM128 26h2v2h-2zM104 32h2v2h-2zM110 32h2v2h-2zM116 32h2v2h-2zM122 32h2v2h-2zM128 32h2v2h-2zM92 38h2v2h-2zM98 38h2v2h-2zM104 38h2v2h-2zM110 38h2v2h-2zM116 38h2v2h-2zM122 38h2v2h-2zM128 38h2v2h-2zM74 44h2v2h-2zM80 44h2v2h-2zM86 44h2v2h-2zM92 44h2v2h-2zM98 44h2v2h-2zM104 44h2v2h-2zM110 44h2v2h-2zM116 44h2v2h-2zM122 44h2v2h-2zM128 44h2v2h-2zM62 50h2v2h-2zM68 50h2v2h-2zM74 50h2v2h-2zM80 50h2v2h-2zM86 50h2v2h-2zM92 50h2v2h-2zM98 50h2v2h-2zM104 50h2v2h-2zM110 50h2v2h-2zM116 50h2v2h-2zM122 50h2v2h-2zM128 50h2v2h-2zM50 56h2v2h-2zM56 56h2v2h-2zM62 56h2v2h-2zM68 56h2v2h-2zM74 56h2v2h-2zM80 56h2v2h-2zM86 56h2v2h-2zM92 56h2v2h-2zM98 56h2v2h-2zM104 56h2v2h-2zM110 56h2v2h-2zM116 56h2v2h-2zM122 56h2v2h-2zM127 55h4v4h-4zM32 62h2v2h-2zM38 62h2v2h-2zM44 62h2v2h-2zM50 62h2v2h-2zM56 62h2v2h-2zM62 62h2v2h-2zM68 62h2v2h-2zM74 62h2v2h-2zM80 62h2v2h-2zM86 62h2v2h-2zM92 62h2v2h-2zM98 62h2v2h-2zM104 62h2v2h-2zM110 62h2v2h-2zM115 61h4v4h-4zM121 61h4v4h-4zM127 61h4v4h-4zM20 68h2v2h-2zM26 68h2v2h-2zM32 68h2v2h-2zM38 68h2v2h-2zM44 68h2v2h-2zM50 68h2v2h-2zM56 68h2v2h-2zM62 68h2v2h-2zM68 68h2v2h-2zM74 68h2v2h-2zM80 68h2v2h-2zM86 68h2v2h-2zM92 68h2v2h-2zM97 67h4v4h-4zM103 67h4v4h-4zM109 67h4v4h-4zM115 67h4v4h-4zM121 67h4v4h-4zM127 67h4v4h-4zM8 74h2v2h-2zM14 74h2v2h-2zM20 74h2v2h-2zM26 74h2v2h-2zM32 74h2v2h-2zM38 74h2v2h-2zM44 74h2v2h-2zM50 74h2v2h-2zM56 74h2v2h-2zM62 74h2v2h-2zM68 74h2v2h-2zM74 74h2v2h-2zM80 74h2v2h-2zM85 73h4v4h-4zM91 73h4v4h-4zM97 73h4v4h-4zM103 73h4v4h-4zM109 73h4v4h-4zM115 73h4v4h-4zM121 73h4v4h-4zM127 73h4v4h-4zM2 80h2v2h-2zM8 80h2v2h-2zM14 80h2v2h-2zM20 80h2v2h-2zM26 80h2v2h-2zM32 80h2v2h-2zM38 80h2v2h-2zM44 80h2v2h-2zM50 80h2v2h-2zM56 80h2v2h-2zM62 80h2v2h-2zM68 80h2v2h-2zM73 79h4v4h-4zM79 79h4v4h-4zM85 79h4v4h-4zM91 79h4v4h-4zM97 79h4v4h-4zM103 79h4v4h-4zM109 79h4v4h-4zM115 79h4v4h-4zM121 79h4v4h-4zM127 79h4v4h-4z'/%3E%3C/svg%3E");
+
   color-scheme: light;
 }
 
@@ -124,6 +129,21 @@
   --field-3: #d29a77;
   --field-4: #b94d23;
   --selection: #f2cdb9;
+  /* Card material: a tile of the page's own colour, lit from the upper left (bright edge
+     there, shaded edge at the lower right) with a halftone shade in its lower right corner.
+     Under the pointer a pool of accent pixels and a lit edge follow it (pointerLight.ts). */
+  --card: #f3ebdf;
+  --card-hover: #f7f1e8;
+  --card-edge: #d9ccbb;
+  --card-hi: #fffaf2;
+  --card-lo: #e0d3c1;
+  --card-pool: #e3a585;
+  --card-grain: var(--card-grain-light);
+  /* Light the pointer leaves on edges, the band of light over the name. */
+  --glow: #e27a47;
+  --name-dim: #dbb197;
+  --name-mid: #c96a3e;
+  --name-hot: #7b290c;
 
   --released: #218a45;
   --released-wash: #dbf5df;
@@ -157,10 +177,21 @@
   --accent-shadow: #5a2715;
   --focus: #f08d5f;
   --field-1: #2a211c;
-  --field-2: #3b2a21;
-  --field-3: #6e3119;
+  --field-2: #44302a;
+  --field-3: #8a3a1b;
   --field-4: #e06e3f;
   --selection: #5a2c1a;
+  --card: #1e1815;
+  --card-hover: #241d19;
+  --card-edge: #382f29;
+  --card-hi: #2e2621;
+  --card-lo: #0e0a08;
+  --card-pool: #5c2d1a;
+  --card-grain: var(--card-grain-dark);
+  --glow: #ffad7a;
+  --name-dim: #6e3119;
+  --name-mid: #a8481f;
+  --name-hot: #ffe2c6;
 
   --released: #51c672;
   --released-wash: #172c1c;
@@ -194,10 +225,21 @@
     --accent-shadow: #5a2715;
     --focus: #f08d5f;
     --field-1: #2a211c;
-    --field-2: #3b2a21;
-    --field-3: #6e3119;
+    --field-2: #44302a;
+    --field-3: #8a3a1b;
     --field-4: #e06e3f;
     --selection: #5a2c1a;
+    --card: #1e1815;
+    --card-hover: #241d19;
+    --card-edge: #382f29;
+    --card-hi: #2e2621;
+    --card-lo: #0e0a08;
+    --card-pool: #5c2d1a;
+    --card-grain: var(--card-grain-dark);
+    --glow: #ffad7a;
+    --name-dim: #6e3119;
+    --name-mid: #a8481f;
+    --name-hot: #ffe2c6;
 
     --released: #51c672;
     --released-wash: #172c1c;

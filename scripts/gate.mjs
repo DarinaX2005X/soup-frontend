@@ -84,7 +84,11 @@ function homeExpectations(data) {
     { field: 'company name', value: str(company.name), check: 'gate #2' },
     ...list(data.projects).map((p) => ({ field: `project name (${p.id})`, value: str(p.name) || p.id, check: 'gate #2' })),
     { field: 'company tagline', value: str(company.tagline) },
-    ...paragraphs(company.about).map((value) => ({ field: 'company about', value })),
+    // The first thought of the about text is on the first screen and the rest in the footer,
+    // so a paragraph can be split between them: every sentence has to be there.
+    ...paragraphs(company.about)
+      .flatMap((p) => p.split(/(?<=[.!?])\s+/))
+      .map((value) => ({ field: 'company about', value })),
     { field: 'company email', value: str(company.contact?.email) },
     ...linkExpectations(company.links, 'company link'),
   ].filter((e) => e.value);
@@ -105,15 +109,16 @@ function projectExpectations(p, data, siteDir, baseUrl) {
   for (const h of list(p.highlights)) out.push({ field: 'highlight value', value: str(h?.value) }, { field: 'highlight label', value: str(h?.label) });
   for (const f of list(p.features)) out.push({ field: 'feature title', value: str(f?.title) }, { field: 'feature text', value: str(f?.text) });
 
+  // The four values of the brief get the site's words; any other value is shown as given.
   const status = str(p.status);
-  const known = status.toLowerCase().replace(/[\s-]+/g, '_');
-  out.push(KNOWN_STATUS_WORDS[known] ? { field: `status ${status}`, pattern: KNOWN_STATUS_WORDS[known] } : { field: 'status', value: status });
+  out.push(Object.hasOwn(KNOWN_STATUS_WORDS, status) ? { field: `status ${status}`, pattern: KNOWN_STATUS_WORDS[status] } : { field: 'status', value: status });
 
   const updated = str(p.updated);
   if (updated) out.push({ field: 'updated', value: updated, selector: /^\d{4}-\d{2}-\d{2}$/.test(updated) ? `time[datetime="${updated}"]` : null });
 
   const parent = str(p.parent);
   if (parent && parent !== p.id && byId.has(parent)) out.push({ field: 'parent', value: str(byId.get(parent).name) || parent });
+  else if (parent) out.push({ field: 'parent as given', value: parent });
   for (const child of list(data.projects).filter((c) => str(c.parent) === p.id && c.id !== p.id)) {
     out.push({ field: 'child', value: str(child.name) || child.id, level: 'warn' });
   }
@@ -123,6 +128,10 @@ function projectExpectations(p, data, siteDir, baseUrl) {
   return out.filter((e) => e.value || e.pattern || e.imageSrc);
 }
 
+/**
+ * A picture is shown, or its value is written out: a file on another host as a link to it
+ * (never loaded), a file that is missing and anything that is not a picture address as text.
+ */
 function imageExpectation(image, siteDir, baseUrl) {
   if (!image) return null;
   if (/^data:image\//i.test(image)) return { field: 'image', imageSrc: image };
@@ -130,14 +139,14 @@ function imageExpectation(image, siteDir, baseUrl) {
   try {
     url = new URL(image, new URL('site.json', baseUrl));
   } catch {
-    return null;
+    return { field: 'image as given', value: image };
   }
-  if (!/^https?:$/.test(url.protocol)) return null;
+  if (!/^https?:$/.test(url.protocol)) return { field: 'image as given', value: image };
   if (url.origin === new URL(baseUrl).origin) {
     const file = join(siteDir, decodeURIComponent(url.pathname));
-    return existsSync(file) ? { field: 'image', imageSrc: url.href } : null; // a missing file may simply not show
+    return existsSync(file) ? { field: 'image', imageSrc: url.href } : { field: 'missing image as given', value: image };
   }
-  return { field: 'image', value: url.host, selector: `a[href="${CSS_escape(url.href)}"]` };
+  return { field: 'image link', value: image, selector: `a[href="${CSS_escape(url.href)}"]` };
 }
 
 const CSS_escape = (s) => s.replace(/["\\]/g, '\\$&');
@@ -220,6 +229,54 @@ async function checkPage(tab, set, width, hash, label, options) {
   return result;
 }
 
+/**
+ * The tab survives addresses changing fast (a crash here once came from screen changes that
+ * piled up), quick theme switches and reloads, and always ends on the screen of its address.
+ */
+async function checkQuickChanges(browser, set, viewport, baseUrl) {
+  const say = (level, check, message) => record(level, check, set.name, 'quick changes', viewport.width, message);
+  const context = await browser.newContext({ viewport, reducedMotion: 'no-preference' });
+  await context.route('**/*', (route) => (new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort()));
+  const page = await context.newPage();
+  let crashed = false;
+  page.on('crash', () => (crashed = true));
+  page.on('pageerror', (error) => say('fail', 'gate #4', `uncaught error: ${error.message}`));
+  const ids = list(set.data.projects).map((p) => str(p.id)).filter(Boolean);
+  try {
+    await page.goto(baseUrl + '#/');
+    await page.waitForFunction(() => document.documentElement.dataset.state, null, { timeout: 10_000 });
+    // 40 or more address changes, 50 to 400 ms apart.
+    const route = [...ids, ...ids, ...ids].slice(0, Math.max(40, ids.length * 2));
+    for (let i = 0; i < route.length && !crashed; i++) {
+      await page.goto(`${baseUrl}#/projects/${encodeURIComponent(route[i])}`);
+      await page.waitForTimeout(50 + ((i * 89) % 351));
+      if (i % 9 === 4) await page.goBack().catch(() => {});
+    }
+    // Theme switches, many of them pressed faster than one change takes (760 ms).
+    for (let i = 0; i < 24 && !crashed; i++) {
+      await page.locator('.site-header__theme > button').click({ timeout: 2000 });
+      await page.locator('.menu__item').nth([1, 2, 0][i % 3]).click({ timeout: 2000 });
+      await page.waitForTimeout(30 + ((i * 37) % 200));
+    }
+    // Reloads in a row, on home and straight onto a project.
+    for (let i = 0; i < 6 && !crashed; i++) {
+      await page.goto(baseUrl + (i % 2 && ids[0] ? `#/projects/${encodeURIComponent(ids[0])}` : '#/'));
+      await page.reload();
+      const ready = await page.waitForFunction(() => document.documentElement.dataset.state, null, { timeout: 10_000 }).then(() => true, () => false);
+      if (!ready) say('fail', 'gate #1', 'the page stayed on loading after a reload');
+    }
+    if (!crashed) {
+      await page.waitForTimeout(1200);
+      const shown = await page.evaluate(() => Boolean(document.querySelector('#app h1')) && document.getElementById('loading') === null);
+      if (!shown) say('fail', 'gate #1', 'the last screen was not drawn');
+    }
+  } catch (error) {
+    if (!crashed) say('fail', 'gate #4', `quick changes stopped: ${String(error.message).split(/\r?\n/)[0]}`);
+  }
+  if (crashed) say('fail', 'gate #4', 'the tab crashed');
+  await context.close();
+}
+
 // ---------- main ----------
 
 async function main() {
@@ -286,6 +343,8 @@ async function main() {
         }),
       );
       info.push(`${set.name}: home and ${projects.length} project pages × ${VIEWPORTS.length} widths in ${((Date.now() - started) / 1000).toFixed(0)} s`);
+      await Promise.all([VIEWPORTS[0], VIEWPORTS[2]].map((viewport) => checkQuickChanges(browser, set, viewport, server.url)));
+      info.push(`${set.name}: quick address changes, theme switches and reloads at 360 and 1440`);
     }
 
     // Pages without data: an unknown project, a broken and a missing site.json.

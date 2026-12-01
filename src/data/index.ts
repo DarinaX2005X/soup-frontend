@@ -17,3 +17,4 @@ export {
 export { groupLinks, type LinkGroup } from './linkGroups';
 export { timeSince } from './since';
 export { similarProjects } from './similar';
+export { splitAbout } from './about';

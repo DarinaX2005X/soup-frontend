@@ -91,7 +91,6 @@ dt {
   line-height: var(--display-lh);
   letter-spacing: var(--display-track);
   font-weight: var(--w-strong);
-  font-variation-settings: 'SHRP' 100;
   text-wrap: balance;
 }
 
@@ -100,7 +99,6 @@ dt {
   line-height: var(--title-lh);
   letter-spacing: var(--title-track);
   font-weight: var(--w-strong);
-  font-variation-settings: 'SHRP' 100;
   text-wrap: balance;
 }
 
@@ -109,7 +107,6 @@ dt {
   line-height: var(--heading-lh);
   letter-spacing: var(--heading-track);
   font-weight: var(--w-strong);
-  font-variation-settings: 'SHRP' 60;
   text-wrap: balance;
 }
 

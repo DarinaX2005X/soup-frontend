@@ -1,3 +1,4 @@
+import { statusGroupKey } from './status';
 import type { Project, Site } from './types';
 
 export function findProject(site: Site, id: string): Project | null {
@@ -42,7 +43,7 @@ export function nestChildren(projects: Project[]): Project[] {
 export interface ProjectFilter {
   /** Free text; every word has to be found somewhere in the project. */
   query?: string;
-  /** Status key (see Status.key). */
+  /** Status group (see statusGroupKey): a kind, or OTHER_GROUP for every other status. */
   status?: string;
   category?: string;
   tag?: string;
@@ -52,7 +53,7 @@ export function filterProjects(projects: Project[], filter: ProjectFilter): Proj
   const words = fold(filter.query ?? '').split(/\s+/).filter(Boolean);
   return projects.filter(
     (p) =>
-      (!filter.status || p.status.key === filter.status) &&
+      (!filter.status || statusGroupKey(p.status) === filter.status) &&
       (!filter.category || p.category === filter.category) &&
       (!filter.tag || p.tags.includes(filter.tag)) &&
       words.every((word) => searchText(p).includes(word)),
@@ -75,7 +76,10 @@ export function filterOptions(projects: Project[]): {
   const categories = new Map<string, FilterOption>();
   const tags = new Map<string, FilterOption>();
   for (const p of projects) {
-    count(statuses, p.status.key, p.status.label);
+    // Statuses outside the four of the brief share one filter, like their group on the list.
+    const key = statusGroupKey(p.status);
+    const seen = statuses.get(key);
+    count(statuses, key, seen && seen.label !== p.status.label ? 'Other statuses' : p.status.label);
     if (p.category) count(categories, p.category, p.category);
     for (const tag of p.tags) count(tags, tag, tag);
   }
@@ -107,6 +111,7 @@ export function formatDate(value: string): { text: string; iso: string | null } 
 
 function count(map: Map<string, FilterOption>, value: string, label: string): void {
   const option = map.get(value) ?? { value, label, count: 0 };
+  option.label = label;
   option.count++;
   map.set(value, option);
 }

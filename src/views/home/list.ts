@@ -21,7 +21,7 @@ import {
 import { dataText, h } from '../../dom';
 import { emptyMarkSVG, pixelIcon, statePictureSVG } from '../../kit';
 import { homeHref, parseHash } from '../../router';
-import { projectCard } from './card';
+import { projectCard, syncClamps } from './card';
 import { groupHead } from './groupHead';
 import { kitNode, projectCount } from './parts';
 
@@ -201,8 +201,19 @@ export function renderProjectList(site: Site): ProjectList {
       );
     } else {
       results.replaceChildren(...groupByStatus(shown).map((group, index) => groupSection(group, index, byId)));
+      requestAnimationFrame(() => syncClamps(results));
     }
   }
+
+  // Text that fits its lines depends on the width and on the font being loaded.
+  let resizeTimer = 0;
+  const onResize = () => {
+    if (!results.isConnected) return removeEventListener('resize', onResize);
+    clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(() => syncClamps(results), 150);
+  };
+  addEventListener('resize', onResize);
+  void document.fonts?.ready.then(() => syncClamps(results));
 
   // A category or tag chosen in an earlier visit shows where it was chosen.
   if (filter.category || filter.tag) openPanel(true);
@@ -216,6 +227,7 @@ export function renderProjectList(site: Site): ProjectList {
       // The field clears around the heading, which stands where the first screen's light ends.
       { class: 'home-list__intro', 'data-field': 'calm' },
       h('h2', { class: 't-heading', id: 'projects-title' }, projects.length === 1 ? 'The project' : 'All projects'),
+      groupByStatus(projects).length > 1 && h('p', { class: 't-lead t-quiet t-reading' }, 'Grouped by how ready they are to use, the most ready first.'),
     ),
     tools,
     showTools && showingLine,

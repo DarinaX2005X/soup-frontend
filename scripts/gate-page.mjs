@@ -96,6 +96,8 @@ export function inspectPage({ expect, forbid, mode }) {
   const cut = (el, why, canBeClamp) => {
     if (reported.has(el)) return;
     reported.add(el);
+    // A clamped text on a home card with its "Read all" button under it can be read in full.
+    if (canBeClamp && el.closest('.home-card__clamp')?.nextElementSibling?.matches('.home-card__more')) return;
     const readable =
       canBeClamp &&
       (el.closest('[title]') ||

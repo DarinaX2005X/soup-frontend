@@ -54,17 +54,22 @@ let target: ThemeChoice = currentChoice();
 
 /**
  * Switches the theme with the pixel front growing out of `from` (the theme button). While
- * another change is running (a screen change, or the previous switch) it ends that one and
- * switches at once.
+ * the previous switch is still growing, it ends that one and switches at once.
  */
 function switchTheme(choice: ThemeChoice, from: Element): void {
   const before = shownTheme(target);
   target = choice;
+  // Colour transitions are held off while the theme changes, so no surface passes through an
+  // in-between colour. Under reduced motion they last 0 ms anyway: switching the hold on and
+  // off would only cost the slow phone a second restyle of the whole page.
+  const hold = !reducedMotion();
   const swap = () => {
-    root.dataset.switching = 'theme';
+    if (hold) root.dataset.switching = 'theme';
     applyChoice(choice);
   };
-  const settle = () => requestAnimationFrame(() => requestAnimationFrame(() => delete root.dataset.switching));
+  const settle = () => {
+    if (hold) requestAnimationFrame(() => requestAnimationFrame(() => delete root.dataset.switching));
+  };
 
   if (frontRunning() || !document.startViewTransition || reducedMotion() || shownTheme(choice) === before) {
     cancelFront();

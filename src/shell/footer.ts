@@ -1,11 +1,12 @@
 // The footer is a place, not a line of links: on its own darker ground stand the company's
-// name and its about text in full, its email and its links by kind. Every part appears only
+// name, the rest of its about text (the first thought is on the first screen), its email
+// and its links by kind. Every part appears only
 // when the data has it, so a company with nothing but a name still gets a finished footer.
 //
 // Above the ground the kit's footer scene: a strip of pixel ground with the company mark at
 // home and a few project marks walking across (decorative, hidden from screen readers).
 
-import { groupLinks, type Company, type Link, type Project, type Site } from '../data';
+import { groupLinks, splitAbout, type Company, type Link, type Project, type Site } from '../data';
 import { dataLink, dataText, h } from '../dom';
 import { companyMarkSVG, createFooterScene, pixelIcon } from '../kit';
 import { kitElement } from './kitDom';
@@ -33,7 +34,8 @@ export function createFooter(site: Site): HTMLElement {
               kitElement(companyMarkSVG(company.name, { className: 'mark--m' })),
               dataText('h2', company.name, { class: 't-heading' }),
             ),
-          company.about.map((paragraph) => dataText('p', paragraph, { class: 't-body t-reading' })),
+          // The first thought of the about text opens the site; the footer goes on from it.
+          splitAbout(company.about).rest.map((paragraph) => dataText('p', paragraph, { class: 't-body t-reading' })),
         ),
         contactColumn(company),
       ),
