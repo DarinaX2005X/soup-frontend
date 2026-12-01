@@ -1,20 +1,17 @@
 // First screen: who the company is, and how much of what it makes can be used today.
-// Under the count stand the projects themselves, sorted by readiness, so the number can
-// be checked by eye.
+// Text on the left reads on its own; the stage on the right holds the count, a few of the
+// projects that can be used today (or are featured), and the rest as numbers by readiness.
+// The stage is one element, so a richer scene from the kit can take its place.
 import { groupByStatus, type Project, type Site, type StatusGroup } from '../../data';
 import { dataText, h } from '../../dom';
 import { createStatusChip, pixelNumberSVG } from '../../kit';
 import { projectHref } from '../../router';
 import { kitNode, prefersLessMotion, projectCount, projectIcon } from './parts';
 
-// Names stand beside the marks while they fit; above that the marks alone make the family
-// picture and each one still names its project to screen readers and on hover.
-const NAMED_UP_TO = 12;
-const LARGE_MARKS_UP_TO = 6;
+// The first screen names a handful of projects; forty marks would be a wall, not a picture.
+const PICKS_UP_TO = 8;
 // A company name longer than this would take four or more lines at display size.
 const DISPLAY_NAME_UP_TO = 28;
-// With one or two projects the list right below already shows them all.
-const SHELF_FROM = 3;
 
 /** The numbers assemble once per visit, not on every return to the home page. */
 let entered = false;
@@ -60,56 +57,75 @@ export function renderHero(site: Site, actions: HeroActions): HTMLElement {
       about && dataText('p', about, { class: 'home-about t-body t-quiet' }),
       projects.length > 0 && h('div', { class: 'home-intro__action' }, browse),
     ),
-    projects.length > 0 && countLine(projects, entering),
-    projects.length >= SHELF_FROM && shelf(projects, entering, actions.showGroup),
+    projects.length > 0 && stage(projects, entering, actions.showGroup),
+  );
+}
+
+function stage(projects: Project[], entering: boolean, showGroup: (key: string) => void): HTMLElement {
+  const shown = picks(projects);
+  const more = projects.length - shown.length;
+  const groups = groupByStatus(projects);
+  return h(
+    'div',
+    { class: `home-stage${entering ? ' is-entering' : ''}` },
+    countLine(projects, entering),
+    h(
+      'ul',
+      { class: 'home-picks', 'aria-label': 'Projects to start with' },
+      shown.map((p, i) =>
+        h(
+          'li',
+          { style: `--i: ${i}` },
+          h(
+            'a',
+            { class: 'home-pick mark-host', href: projectHref(p.id) },
+            projectIcon(p, 'mark--s'),
+            h(
+              'span',
+              { class: 'home-pick__text' },
+              dataText('span', p.name, { class: 'home-pick__name' }),
+              h('span', { class: 'home-pick__status t-label t-quiet' }, p.status.label),
+            ),
+          ),
+        ),
+      ),
+    ),
+    groups.length > 1 || more > 0
+      ? h(
+          'div',
+          { class: 'home-tally' },
+          more > 0 && h('p', { class: 't-label t-quiet' }, `And ${projectCount(more)} more, by readiness:`),
+          h(
+            'ul',
+            { class: 'home-tally__groups', 'aria-label': 'All projects by readiness' },
+            groups.map((group) => h('li', {}, groupButton(group, showGroup))),
+          ),
+        )
+      : null,
   );
 }
 
 /**
- * Every project's mark, standing on a floor coloured by its readiness. Each readiness takes
- * width in proportion to how many projects have it, so the picture is the count.
+ * Up to eight projects for the first screen: ready to use first (featured ones before the
+ * rest), then featured ones that are not ready yet. With none of those, the first few.
  */
-function shelf(projects: Project[], entering: boolean, showGroup: (key: string) => void): HTMLElement {
-  const named = projects.length <= NAMED_UP_TO;
-  const size = projects.length <= LARGE_MARKS_UP_TO ? 'mark--m' : 'mark--s';
-  let order = 0;
-
-  return h(
-    'ul',
-    { class: `home-shelf${entering ? ' is-entering' : ''}`, 'aria-label': 'Projects by readiness' },
-    groupByStatus(projects).map((group) =>
-      h(
-        'li',
-        { class: 'home-shelf__group', 'data-kind': group.kind, style: `--count: ${group.projects.length}` },
-        h(
-          'ul',
-          { class: `home-shelf__items${named ? ' home-shelf__items--named' : ''}` },
-          group.projects.map((p) =>
-            h(
-              'li',
-              { style: `--i: ${Math.min(order++, 16)}` },
-              h(
-                'a',
-                { class: 'home-shelf__item mark-host', href: projectHref(p.id), title: named ? null : p.name },
-                projectIcon(p, size),
-                dataText('span', p.name, { class: named ? 'home-shelf__name' : 'visually-hidden' }),
-              ),
-            ),
-          ),
-        ),
-        groupButton(group, showGroup),
-      ),
-    ),
-  );
+function picks(projects: Project[]): Project[] {
+  const ready = projects.filter((p) => p.status.kind === 'released');
+  const chosen = [
+    ...ready.filter((p) => p.featured),
+    ...ready.filter((p) => !p.featured),
+    ...projects.filter((p) => p.featured && p.status.kind !== 'released'),
+  ].slice(0, PICKS_UP_TO);
+  return chosen.length > 0 ? chosen : projects.slice(0, 3);
 }
 
-/** The readiness word under its floor; it leads to that group in the list. */
+/** A readiness and its count; it leads to that group in the list. */
 function groupButton(group: StatusGroup, showGroup: (key: string) => void): HTMLElement {
   const button = h(
     'button',
-    { class: 'home-shelf__label', type: 'button' },
+    { class: 'home-tally__group', type: 'button' },
     createStatusChip(group),
-    h('span', { class: 'home-shelf__count t-label t-num' }, projectCount(group.projects.length)),
+    h('span', { class: 'home-tally__count t-label t-num' }, String(group.projects.length)),
   );
   button.addEventListener('click', () => showGroup(group.key));
   return button;

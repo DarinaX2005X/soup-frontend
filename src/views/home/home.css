@@ -94,10 +94,11 @@
   min-width: 0;
 }
 .home-shelf__label {
+  /* Chip over count in every column, so all floors stand at one height. */
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s-2) var(--s-3);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-2);
   padding: var(--s-3) 0 0;
   border: 0;
   color: inherit;
@@ -300,7 +301,8 @@
   color: var(--ink);
 }
 
-/* Long data stays inside the card; the full text is one click away on the project page. */
+/* Only text far longer than a card should hold is cut; the full text is one click away
+   on the project page. */
 .home-card__name,
 .home-card__summary,
 .home-card__audience {
@@ -309,13 +311,13 @@
   overflow: hidden;
 }
 .home-card__name {
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 4;
 }
 .home-card__summary {
-  -webkit-line-clamp: 7;
+  -webkit-line-clamp: 12;
 }
 .home-card__audience {
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 4;
 }
 
 .home-card__category {

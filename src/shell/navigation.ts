@@ -109,6 +109,11 @@ export function changeScreen(update: () => void, fromId: string | null, toId: st
   const root = document.documentElement;
   const before = toId ? markNear(toId) : fromId ? heroMark() : null;
   name(before, 'project-mark');
+  // The header holds still only when it is on screen on both sides; otherwise it would
+  // slide in from above the window.
+  const header = document.querySelector<HTMLElement>('.site-header');
+  const onScreen = () => (header?.getBoundingClientRect().bottom ?? 0) > 0;
+  name(onScreen() ? header : null, 'site-header');
   root.dataset.transition = 'page';
 
   let after: HTMLElement | null = null;
@@ -117,9 +122,11 @@ export function changeScreen(update: () => void, fromId: string | null, toId: st
     update();
     after = toId ? heroMark() : fromId ? markNear(fromId) : null;
     if (before) name(after, 'project-mark');
+    if (!onScreen()) name(header, '');
   });
   transition.finished.finally(() => {
     name(after, '');
+    name(header, '');
     delete root.dataset.transition;
   });
 }
