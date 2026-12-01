@@ -1,0 +1,6 @@
+.vibemachina/
+kit/
+node_modules/
+dist/
+dist.zip
+*.log
