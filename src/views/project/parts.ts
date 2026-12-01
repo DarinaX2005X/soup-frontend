@@ -32,7 +32,7 @@ export function block(id: string, title: string, headingClass: string, ...body: 
 export function projectRow(p: Project): HTMLElement {
   return h(
     'a',
-    { class: 'pp-row px mark-host', href: projectHref(p.id) },
+    { class: 'pp-row px tile mark-host', href: projectHref(p.id) },
     projectIcon(p, 'mark--s'),
     h(
       'span',

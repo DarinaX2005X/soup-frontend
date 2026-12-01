@@ -144,11 +144,6 @@
     margin-top: var(--s-8);
   }
 }
-/* The numbers in the narrow side: the value plate keeps the heading size, the label wraps
-   beside it. */
-.pp-side .facts--large .fact__value {
-  font-size: var(--heading-size);
-}
 
 .pp [hidden] {
   display: none;
@@ -200,11 +195,8 @@
 
 /* ---------- The panel: can I use it today ---------- */
 
+/* The kit's card material (.tile). */
 .pp-ready {
-  --n: var(--notch-l);
-  --b: var(--border);
-  --fill: var(--surface);
-  --edge: var(--line);
   display: flex;
   flex-direction: column;
   gap: var(--s-5);
@@ -314,11 +306,9 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+/* The kit's card material (.tile), a step smaller in the corner. */
 .pp-row {
   --n: var(--notch-m);
-  --b: var(--border);
-  --fill: var(--surface);
-  --edge: var(--line);
   display: flex;
   align-items: flex-start;
   gap: var(--s-3);
@@ -328,8 +318,7 @@
   text-decoration: none;
 }
 .pp-row:hover {
-  --fill: var(--surface-hover);
-  --edge: var(--edge-strong);
+  --fill: var(--card-hover);
 }
 .pp-row:active {
   transform: translateY(1px);

@@ -8,7 +8,7 @@ import './project/project.css';
 import { getChildren, getParent, groupLinks, type Project, type Site } from '../data';
 import { dataLink, dataText, h, type View } from '../dom';
 import { projectHref } from '../router';
-import { createStatusChip } from '../kit';
+import { createStatusChip, linkTile } from '../kit';
 import { asReturnLink } from '../shell/navigation';
 import { block, icon, projectRow } from './project/parts';
 import { projectIcon } from './home/parts';
@@ -151,35 +151,21 @@ function numbers(p: Project): HTMLElement | false {
   );
 }
 
-/** Links grouped by what they lead to: website, documentation, download and so on. */
+/**
+ * Links as tiles, in the order a visitor looks for them (website, documentation, source code
+ * …): each with a pixel icon for where it leads (the kit picks it from the address, then the
+ * kind) and, under the label, the kind of place in words. A link the data gave without a usable
+ * address stays text in the same tile.
+ */
 function links(p: Project): HTMLElement | false {
   const groups = groupLinks(p.links);
   if (groups.length === 0) return false;
-  // Only links of kinds the site has no word for: a plain list, without a label that repeats the heading.
-  const body =
-    groups.length === 1 && groups[0].kind === 'other'
-      ? h('ul', { class: 'pp-links' }, groups[0].links.map((link) => h('li', { class: 't-body' }, externalLink(dataLink(link)))))
-      : h(
-          'dl',
-          { class: 'pp-list' },
-          groups.map((group) =>
-            h(
-              'div',
-              { class: 'pp-list__item' },
-              h('dt', { class: 't-label t-quiet' }, group.label),
-              group.links.map((link) => h('dd', { class: 't-body' }, externalLink(dataLink(link)))),
-            ),
-          ),
-        );
-  return block('links', 'Links', 't-subheading', body);
-}
-
-function externalLink(element: HTMLElement): HTMLElement {
-  if (element instanceof HTMLAnchorElement) {
-    element.classList.add('link');
-    element.append(icon('external'));
-  }
-  return element;
+  const tiles = groups.flatMap((group) =>
+    group.links.map((link) =>
+      h('li', {}, linkTile(dataLink(link), { kind: link.kind, note: group.kind === 'other' ? null : group.label })),
+    ),
+  );
+  return block('links', 'Links', 't-subheading', h('ul', { class: 'link-tiles' }, tiles));
 }
 
 /**

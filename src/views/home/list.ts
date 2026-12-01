@@ -23,6 +23,7 @@ import { emptyMarkSVG, pixelIcon, statePictureSVG } from '../../kit';
 import { homeHref, parseHash } from '../../router';
 import { projectCard, syncClamps } from './card';
 import { groupHead } from './groupHead';
+import { masonry } from './masonry';
 import { kitNode, projectCount } from './parts';
 
 type Filter = Required<ProjectFilter>;
@@ -238,12 +239,9 @@ export function renderProjectList(site: Site): ProjectList {
 
 function groupSection(group: StatusGroup, index: number, byId: Map<string, Project>): HTMLElement {
   const id = `home-group-${index}`;
-  return h(
-    'section',
-    { class: 'home-group', 'aria-labelledby': id, 'data-key': group.key },
-    groupHead(group, id),
-    h('ul', { class: 'grid home-cards' }, cardItems(group.projects, byId)),
-  );
+  const cards = h('ul', { class: 'grid home-cards' }, cardItems(group.projects, byId));
+  masonry(cards);
+  return h('section', { class: 'home-group', 'aria-labelledby': id, 'data-key': group.key }, groupHead(group, id), cards);
 }
 
 /** Featured projects first, then the others with each child right after its parent. */

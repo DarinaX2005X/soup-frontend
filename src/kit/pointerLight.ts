@@ -10,7 +10,7 @@
 // where the pointer is) but without its fade.
 
 // What can be lit: everything with a stepped edge that a visitor reads or presses.
-const LIT = '.card, .chip, .btn, .field, .install, .link-tile, .fact, .menu, .px';
+const LIT = '.card, .chip, .btn, .field, .install, .link-tile:not(.link-tile--plain), .fact, .menu, .px';
 
 export interface PointerLight {
   stop(): void;
@@ -45,7 +45,7 @@ export function startPointerLight(root: Document | HTMLElement = document): Poin
     // The innermost lit thing wins, except that a card stays lit while the pointer is on a
     // tag or a link inside it.
     const target = (ev.target as Element | null)?.closest?.(LIT) as HTMLElement | null;
-    const el = target && target.closest('.card') && !target.matches('.btn, .link-tile') ? (target.closest('.card') as HTMLElement) : target;
+    const el = target && target.closest('.card') && !target.matches('.btn, .link-tile, .chip') ? (target.closest('.card') as HTMLElement) : target;
     if (el !== current) {
       clear();
       current = el;

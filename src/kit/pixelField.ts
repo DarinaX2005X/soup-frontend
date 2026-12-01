@@ -464,7 +464,9 @@ export function startPixelField(host: HTMLElement, options: PixelFieldOptions = 
   function loop(now: number): void {
     raf = 0;
     if (!running) return;
-    render(now);
+    // While the page changes its theme (a view transition on <html>), the field holds still:
+    // it was redrawn in the new colours at the start, and the change gets the whole frame.
+    if (!document.documentElement.dataset.transition) render(now);
     // Phones get fewer frames: the field moves slowly, the battery matters more.
     timer = window.setTimeout(() => {
       raf = requestAnimationFrame(loop);

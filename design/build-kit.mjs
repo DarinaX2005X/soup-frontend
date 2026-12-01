@@ -17,7 +17,6 @@ const files = [
   'installBlock.ts',
   'statePictures.ts',
   'pixelField.ts',
-  'revealText.ts',
   'pixelName.ts',
   'pointerLight.ts',
   'linkIcons.ts',

@@ -15,7 +15,7 @@ export function readinessPanel(p: Project): HTMLElement {
   const { kind } = p.status;
   return h(
     'section',
-    { class: 'pp-ready px', 'aria-labelledby': 'pp-ready', 'data-kind': kind },
+    { class: 'pp-ready tile', 'aria-labelledby': 'pp-ready', 'data-kind': kind },
     h('h2', { class: 'pp-ready__title t-subheading', id: 'pp-ready' }, 'Can I use it today?'),
     h(
       'div',

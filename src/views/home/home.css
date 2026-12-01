@@ -5,40 +5,33 @@
 
 /* ---------- First screen ---------- */
 
-/* The company, centred. It leaves the top of the project list in view, so the page
-   invites a scroll. data-field marks it for the pixel field behind the page. */
+/* The company, centred: its name very large in pixels (the kit sizes it), the words and the
+   one action under it. The section fills the first screen; at its bottom the field draws a
+   surface of waves across the whole width, which leads into the list. */
 .home-hero {
   position: relative;
   isolation: isolate;
+  /* The name's pixels may be pushed past the screen's edge; they never widen the page. */
+  overflow-x: clip;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-height: min(calc(100svh - var(--s-10) - var(--s-9)), calc(6 * var(--s-10)));
-  padding-block: var(--s-7);
+  min-height: min(calc(100svh - var(--control-h) - 2 * var(--s-4)), 980px);
+  padding-block: var(--s-6) var(--s-10);
 }
-/* Until the window is wide enough to leave room beside the text, the company's sprite in
-   the field stands under it: room for it there. */
-@media (max-width: 1199px) {
-  .home-hero {
-    padding-block-end: calc(var(--s-10) + var(--s-9) + var(--s-2));
-  }
+.home-hero__inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-4);
+  text-align: center;
 }
 .home-hero__text {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--s-5);
-  width: fit-content;
-  max-width: 100%;
-  margin-inline: auto;
-  text-align: center;
-}
-.home-hero__text h1 {
-  max-width: 100%;
-}
-.home-hero__lead,
-.home-hero__about {
-  max-width: var(--reading-max);
+  gap: var(--s-4);
+  max-width: min(100%, var(--reading-max));
 }
 .home-hero__action {
   margin-top: var(--s-3);
@@ -216,9 +209,10 @@
   }
 }
 
-/* One card size everywhere: the whole width on a phone, half of it on a tablet, a third on
-   a desktop, whatever the number of projects in the group. A card is as tall as its own
-   text: a short card does not stretch to the height of its neighbour. */
+/* One card size everywhere: the whole width on a phone, half of it on a tablet and beside the
+   group's head on a desktop, whatever the number of projects in the group. A card is as tall
+   as its own text, and from two columns on the cards stack like bricks (masonry.ts sets each
+   one's span on rows of 4 px), so a short card never leaves a hole under it. */
 .home-cards {
   align-items: start;
 }
@@ -231,8 +225,13 @@
   flex: 1;
 }
 @media (min-width: 640px) {
+  .home-cards {
+    grid-auto-rows: var(--s-1);
+    row-gap: 0;
+  }
   .home-cards > li {
     grid-column: span 4;
+    padding-bottom: var(--gap-grid);
   }
 }
 
@@ -246,6 +245,8 @@
     align-items: start;
   }
   .home-group__head {
+    /* Under the sticky head the column is free: the field draws the state's picture there. */
+    --field-picture: below;
     grid-column: 1 / span 4;
     position: sticky;
     top: var(--s-5);

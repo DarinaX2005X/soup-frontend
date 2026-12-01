@@ -442,11 +442,14 @@ export function attachPixelName(el: HTMLElement, options: PixelNameOptions = {})
 
   function loop(now: number): void {
     raf = 0;
-    if (!running) return;
+    if (!running || gone()) return;
     const dt = Math.min(3, Math.max(0.25, (now - (lastFrame || now - 16.7)) / 16.7));
     lastFrame = now;
-    if (awake || pointer.on) step(dt);
-    draw(now);
+    // While the page changes its theme the pixels hold still (redrawn in the new colours at
+    // the start of it); the change gets the whole frame.
+    const busy = Boolean(document.documentElement.dataset.transition);
+    if (!busy && (awake || pointer.on)) step(dt);
+    if (!busy) draw(now);
     // At rest only the light moves: fewer frames.
     if (awake || pointer.on) raf = requestAnimationFrame(loop);
     else
@@ -461,6 +464,7 @@ export function attachPixelName(el: HTMLElement, options: PixelNameOptions = {})
   }
 
   function play(): void {
+    if (gone()) return;
     if (stopped || !ctx) return;
     const should = visible && !document.hidden && !reduce.matches;
     if (should && !running) {
@@ -484,7 +488,7 @@ export function attachPixelName(el: HTMLElement, options: PixelNameOptions = {})
   }
 
   const onMove = (e: PointerEvent) => {
-    if (!visible || reduce.matches) return;
+    if (gone() || !visible || reduce.matches) return;
     const p = local(e);
     if (!p) {
       pointer.on = false;
@@ -506,7 +510,7 @@ export function attachPixelName(el: HTMLElement, options: PixelNameOptions = {})
   };
   // A touch, or a click: a splash. Squares around the point jump away and flow back.
   const onDown = (e: PointerEvent) => {
-    if (!visible || reduce.matches) return;
+    if (gone() || !visible || reduce.matches) return;
     const p = local(e);
     if (!p) return;
     const reach = radius * 1.7;
@@ -564,6 +568,7 @@ export function attachPixelName(el: HTMLElement, options: PixelNameOptions = {})
 
   function start(): void {
     if (stopped || !el.isConnected) return;
+    began = true;
     lastWidth = el.parentElement?.clientWidth ?? 0;
     rebuild();
     io.observe(el);
@@ -577,9 +582,30 @@ export function attachPixelName(el: HTMLElement, options: PixelNameOptions = {})
     themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   }
 
-  // The size is set at once (no jump later); the pixels come when the page has loaded, the
-  // font is there and the browser has a quiet moment, so they never hold up the first paint.
-  if (options.fit && el.isConnected) fitName(el, typeof options.fit === 'function' ? options.fit() : options.fit);
+  // The screen that held the name was replaced: everything stops by itself.
+  let began = false;
+  function gone(): boolean {
+    if (began && !stopped && !el.isConnected) api.stop();
+    return stopped;
+  }
+
+  // The size is set before the name is first painted (no jump later): at once when the
+  // element is on the page, otherwise in the frame it arrives. The pixels come when the page
+  // has loaded, the font is there and the browser has a quiet moment, so they never hold up
+  // the first paint.
+  const fitNow = () => {
+    if (options.fit) fitName(el, typeof options.fit === 'function' ? options.fit() : options.fit);
+  };
+  if (el.isConnected) fitNow();
+  else {
+    let waits = 0;
+    const wait = () => {
+      if (stopped) return;
+      if (el.isConnected) fitNow();
+      else if (++waits < 240) requestAnimationFrame(wait);
+    };
+    requestAnimationFrame(wait);
+  }
   const loaded = new Promise<void>((resolve) => {
     const idle = () =>
       typeof window.requestIdleCallback === 'function' ? window.requestIdleCallback(() => resolve(), { timeout: 1200 }) : setTimeout(resolve, 200);
@@ -604,8 +630,9 @@ export function attachPixelName(el: HTMLElement, options: PixelNameOptions = {})
     go();
   });
 
-  return {
+  const api: PixelName = {
     stop() {
+      if (stopped) return;
       stopped = true;
       running = false;
       cancelAnimationFrame(raf);
@@ -625,6 +652,7 @@ export function attachPixelName(el: HTMLElement, options: PixelNameOptions = {})
       if (ownField) delete el.dataset.field;
     },
   };
+  return api;
 }
 
 /**
@@ -643,7 +671,7 @@ export function createPixelWordmark(name: string): HTMLElement {
   host.append(text);
   attachPixelName(text, {
     variant: 'footer',
-    fit: () => ({ max: 420, min: 32, maxLines: 2, oneLineFrom: 56, maxHeight: Math.max(160, Math.min(420, window.innerHeight * 0.42)) }),
+    fit: () => ({ max: 420, min: 32, maxLines: 2, oneLineFrom: 80, maxHeight: Math.max(160, Math.min(420, window.innerHeight * 0.42)) }),
   });
   return host;
 }

@@ -104,19 +104,20 @@ const LINK_ICONS = {
     '############',
     '............',
   ],
+  // The cat in a circle, cut out of the disc as on the real mark.
   github: [
-    '..##....##..',
-    '..###..###..',
-    '..########..',
-    '.##########.',
-    '.##..##..##.',
-    '.##..##..##.',
-    '.##########.',
-    '..########..',
     '...######...',
-    '#.##.##.##..',
-    '.##..##..##.',
-    '....#..#....',
+    '.##########.',
+    '##.######.##',
+    '##..####..##',
+    '##........##',
+    '##........##',
+    '##........##',
+    '###......###',
+    '.#.#....###.',
+    '.##.....###.',
+    '.###....###.',
+    '...#....#...',
   ],
   discord: [
     '............',
@@ -294,16 +295,19 @@ export interface LinkTileOptions {
 /**
  * Turns a link the screen already made safe (its href checked, its text set as text) into a
  * link tile: the pixel icon on a small plate, the label, the note under it and, for a link that
- * leaves the site, the external mark. Returns the same element.
+ * leaves the site, the external mark. A link the data gave without a usable address comes as a
+ * plain element (no href): it gets the same tile, without the mark, and stays text. Returns
+ * the same element.
  */
-export function linkTile(anchor: HTMLAnchorElement, options: LinkTileOptions = {}): HTMLAnchorElement {
+export function linkTile<T extends HTMLElement>(anchor: T, options: LinkTileOptions = {}): T {
   const label = anchor.textContent ?? '';
   const href = anchor.getAttribute('href') ?? '';
   anchor.classList.add('link-tile');
+  if (!href) anchor.classList.add('link-tile--plain');
   anchor.replaceChildren();
   const plate = document.createElement('span');
   plate.className = 'link-tile__icon';
-  plate.append(fromMarkup(linkIconSVG(linkIconName(options.kind, href))));
+  plate.append(fromMarkup(linkIconSVG(href ? linkIconName(options.kind, href) : 'link')));
   const text = document.createElement('span');
   text.className = 'link-tile__text';
   const name = document.createElement('span');

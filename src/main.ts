@@ -2,7 +2,7 @@ import './styles/main.css';
 import './shell/shell.css';
 import { findProject, loadSite, type LoadError, type Site } from './data';
 import { h, type View } from './dom';
-import { startPixelField, type PixelField } from './kit';
+import { startPixelField, startPointerLight, type PixelField } from './kit';
 import { startRouter, type Route } from './router';
 import { createEmptyGround, createFooter } from './shell/footer';
 import { createHeader } from './shell/header';
@@ -20,11 +20,15 @@ const backdrop = h('div', { class: 'site-backdrop', 'aria-hidden': 'true' });
 document.body.prepend(backdrop);
 let field: PixelField | null = null;
 
-/** One field for the site; it is started again only when the company becomes known. */
-function startField(companyName: string): void {
+/** One field for the site; it is started again when the data comes after a failed load. */
+function startField(): void {
   field?.stop();
-  field = startPixelField(backdrop, { companyName });
+  field = startPixelField(backdrop);
 }
+
+// The pointer lights the edges of cards, tiles, chips and fields it passes over: one
+// listener for the whole site.
+startPointerLight();
 
 function renderRoute(site: Site, route: Route): View {
   if (route.name === 'home') return renderHome(site);
@@ -61,7 +65,7 @@ function startSite(site: Site): void {
   });
   app.after(createFooter(site));
   describeSite(site);
-  startField(company.name);
+  startField();
   watchNavigation();
 
   let firstRender = true;
@@ -100,7 +104,7 @@ function showLoadError(error: LoadError): void {
     return null;
   });
   show(view, '');
-  startField('');
+  startField();
   root.dataset.state = 'error';
 }
 

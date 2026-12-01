@@ -1202,7 +1202,9 @@ function startPixelField(host             , options                    = {})    
   function loop(now        )       {
     raf = 0;
     if (!running) return;
-    render(now);
+    // While the page changes its theme (a view transition on <html>), the field holds still:
+    // it was redrawn in the new colours at the start, and the change gets the whole frame.
+    if (!document.documentElement.dataset.transition) render(now);
     // Phones get fewer frames: the field moves slowly, the battery matters more.
     timer = window.setTimeout(() => {
       raf = requestAnimationFrame(loop);
@@ -1322,151 +1324,6 @@ function startPixelField(host             , options                    = {})    
       if (!running && !stopped && width) requestAnimationFrame(render);
     },
   };
-}
-
-// Letters assembling from pixels, the way the company's videos build every letter.
-// The text is in the DOM and readable from the first paint; over it, one letter after another
-// flashes as a coarse pixel mosaic of its own shape in the accent colour, refines in three
-// steps and disappears, leaving the real letter. Runs once per element, after the fonts are
-// ready, and does nothing under prefers-reduced-motion, for right-to-left and CJK text
-// (their letters do not stand alone) and for texts longer than a heading.
-
-const STAGGER_MS = 38;
-const STEP_MS = 70;
-const STEPS = [6, 12, 24]; // blocks per font size: coarse, middle, fine
-const MAX_CHARS = 64;
-const SKIP = /[֐-ࣿיִ-﷿ﹰ-﻿฀-໿ᄀ-ᇿ　-鿿가-힯\u{1f000}-\u{1faff}]/u;
-
-const done = new WeakSet         ();
-
-                 
-            
-            
-            
-            
-                                                                           
-                                                
- 
-
-function graphemes(text        )           {
-  const Seg = (Intl                                                                                                                    ).Segmenter;
-  return Seg ? [...new Seg(undefined, { granularity: 'grapheme' }).segment(text)].map((s) => s.segment) : [...text];
-}
-
-                                
-                                                                       
-                 
-                                              
-                 
- 
-
-/** Plays the pixel assembly over the text of `element` once. Returns when it has finished. */
-async function revealText(element             , options                = {})                {
-  if (done.has(element)) return;
-  done.add(element);
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const text = element.textContent ?? '';
-  if (!text.trim() || text.length > MAX_CHARS || SKIP.test(text)) return;
-  try {
-    await document.fonts.ready;
-  } catch {
-    // Fonts API missing: draw with whatever is loaded.
-  }
-  if (!element.isConnected) return;
-
-  const cs = getComputedStyle(element);
-  const color = options.color ?? (cs.getPropertyValue('--accent').trim() || cs.color);
-  const font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-  const fontSize = parseFloat(cs.fontSize);
-  const box = element.getBoundingClientRect();
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-
-  // Where each letter is, from the text nodes as laid out.
-  const glyphs          = [];
-  const scratch = document.createElement('canvas');
-  const sctx = scratch.getContext('2d', { willReadFrequently: true }) ;
-  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-  const range = document.createRange();
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    let offset = 0;
-    for (const g of graphemes(node.nodeValue ?? '')) {
-      const start = offset;
-      offset += g.length;
-      if (!g.trim()) continue;
-      range.setStart(node, start);
-      range.setEnd(node, offset);
-      const rect = range.getClientRects()[0];
-      if (!rect || rect.width < 1) continue;
-      const w = Math.ceil(rect.width * dpr);
-      const h = Math.ceil(rect.height * dpr);
-      scratch.width = w;
-      scratch.height = h;
-      sctx.font = font.replace(cs.fontSize, `${fontSize * dpr}px`);
-      sctx.textBaseline = 'alphabetic';
-      const m = sctx.measureText(g);
-      const ascent = m.fontBoundingBoxAscent ?? fontSize * dpr * 0.8;
-      const descent = m.fontBoundingBoxDescent ?? fontSize * dpr * 0.2;
-      sctx.clearRect(0, 0, w, h);
-      sctx.fillStyle = '#000';
-      sctx.fillText(g, 0, (h - (ascent + descent)) / 2 + ascent);
-      const alpha = sctx.getImageData(0, 0, w, h).data;
-      const steps = STEPS.map((per) => {
-        const size = Math.max(2, Math.round((fontSize * dpr) / per));
-        const blocks                                  = [];
-        for (let by = 0; by < h; by += size) {
-          for (let bx = 0; bx < w; bx += size) {
-            const cx = Math.min(w - 1, bx + (size >> 1));
-            const cy = Math.min(h - 1, by + (size >> 1));
-            if (alpha[(cy * w + cx) * 4 + 3] > 110) blocks.push([bx, by, size]);
-          }
-        }
-        return blocks;
-      });
-      glyphs.push({ x: (rect.left - box.left) * dpr, y: (rect.top - box.top) * dpr, w, h, steps });
-    }
-  }
-  range.detach();
-  if (!glyphs.length) return;
-
-  // The overlay sits over the element in the page, never inside it.
-  const overlay = document.createElement('canvas');
-  overlay.className = 'reveal-overlay';
-  overlay.setAttribute('aria-hidden', 'true');
-  overlay.width = Math.ceil(box.width * dpr);
-  overlay.height = Math.ceil(box.height * dpr);
-  Object.assign(overlay.style, {
-    position: 'absolute',
-    left: `${box.left + window.scrollX}px`,
-    top: `${box.top + window.scrollY}px`,
-    width: `${box.width}px`,
-    height: `${box.height}px`,
-    pointerEvents: 'none',
-    zIndex: '2',
-  });
-  document.body.append(overlay);
-  const ctx = overlay.getContext('2d') ;
-  ctx.fillStyle = color;
-
-  const delay = options.delay ?? 0;
-  const total = delay + glyphs.length * STAGGER_MS + STEPS.length * STEP_MS;
-  const t0 = performance.now();
-  await new Promise      ((resolve) => {
-    const tick = (now        ) => {
-      const t = now - t0;
-      ctx.clearRect(0, 0, overlay.width, overlay.height);
-      glyphs.forEach((g, i) => {
-        const local = t - delay - i * STAGGER_MS;
-        if (local < 0) return;
-        const step = Math.floor(local / STEP_MS);
-        if (step >= STEPS.length) return;
-        for (const [bx, by, size] of g.steps[step]) ctx.fillRect(Math.round(g.x + bx), Math.round(g.y + by), size, size);
-      });
-      if (t < total && overlay.isConnected) requestAnimationFrame(tick);
-      else resolve();
-    };
-    requestAnimationFrame(tick);
-  });
-  overlay.remove();
 }
 
 // The company's name made of pixels. Thousands of small squares stand where the letters are;
@@ -1913,11 +1770,14 @@ function attachPixelName(el             , options                   = {})       
 
   function loop(now        )       {
     raf = 0;
-    if (!running) return;
+    if (!running || gone()) return;
     const dt = Math.min(3, Math.max(0.25, (now - (lastFrame || now - 16.7)) / 16.7));
     lastFrame = now;
-    if (awake || pointer.on) step(dt);
-    draw(now);
+    // While the page changes its theme the pixels hold still (redrawn in the new colours at
+    // the start of it); the change gets the whole frame.
+    const busy = Boolean(document.documentElement.dataset.transition);
+    if (!busy && (awake || pointer.on)) step(dt);
+    if (!busy) draw(now);
     // At rest only the light moves: fewer frames.
     if (awake || pointer.on) raf = requestAnimationFrame(loop);
     else
@@ -1932,6 +1792,7 @@ function attachPixelName(el             , options                   = {})       
   }
 
   function play()       {
+    if (gone()) return;
     if (stopped || !ctx) return;
     const should = visible && !document.hidden && !reduce.matches;
     if (should && !running) {
@@ -1955,7 +1816,7 @@ function attachPixelName(el             , options                   = {})       
   }
 
   const onMove = (e              ) => {
-    if (!visible || reduce.matches) return;
+    if (gone() || !visible || reduce.matches) return;
     const p = local(e);
     if (!p) {
       pointer.on = false;
@@ -1977,7 +1838,7 @@ function attachPixelName(el             , options                   = {})       
   };
   // A touch, or a click: a splash. Squares around the point jump away and flow back.
   const onDown = (e              ) => {
-    if (!visible || reduce.matches) return;
+    if (gone() || !visible || reduce.matches) return;
     const p = local(e);
     if (!p) return;
     const reach = radius * 1.7;
@@ -2035,6 +1896,7 @@ function attachPixelName(el             , options                   = {})       
 
   function start()       {
     if (stopped || !el.isConnected) return;
+    began = true;
     lastWidth = el.parentElement?.clientWidth ?? 0;
     rebuild();
     io.observe(el);
@@ -2048,9 +1910,30 @@ function attachPixelName(el             , options                   = {})       
     themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   }
 
-  // The size is set at once (no jump later); the pixels come when the page has loaded, the
-  // font is there and the browser has a quiet moment, so they never hold up the first paint.
-  if (options.fit && el.isConnected) fitName(el, typeof options.fit === 'function' ? options.fit() : options.fit);
+  // The screen that held the name was replaced: everything stops by itself.
+  let began = false;
+  function gone()          {
+    if (began && !stopped && !el.isConnected) api.stop();
+    return stopped;
+  }
+
+  // The size is set before the name is first painted (no jump later): at once when the
+  // element is on the page, otherwise in the frame it arrives. The pixels come when the page
+  // has loaded, the font is there and the browser has a quiet moment, so they never hold up
+  // the first paint.
+  const fitNow = () => {
+    if (options.fit) fitName(el, typeof options.fit === 'function' ? options.fit() : options.fit);
+  };
+  if (el.isConnected) fitNow();
+  else {
+    let waits = 0;
+    const wait = () => {
+      if (stopped) return;
+      if (el.isConnected) fitNow();
+      else if (++waits < 240) requestAnimationFrame(wait);
+    };
+    requestAnimationFrame(wait);
+  }
   const loaded = new Promise      ((resolve) => {
     const idle = () =>
       typeof window.requestIdleCallback === 'function' ? window.requestIdleCallback(() => resolve(), { timeout: 1200 }) : setTimeout(resolve, 200);
@@ -2075,8 +1958,9 @@ function attachPixelName(el             , options                   = {})       
     go();
   });
 
-  return {
+  const api            = {
     stop() {
+      if (stopped) return;
       stopped = true;
       running = false;
       cancelAnimationFrame(raf);
@@ -2096,6 +1980,7 @@ function attachPixelName(el             , options                   = {})       
       if (ownField) delete el.dataset.field;
     },
   };
+  return api;
 }
 
 /**
@@ -2114,7 +1999,7 @@ function createPixelWordmark(name        )              {
   host.append(text);
   attachPixelName(text, {
     variant: 'footer',
-    fit: () => ({ max: 420, min: 32, maxLines: 2, oneLineFrom: 56, maxHeight: Math.max(160, Math.min(420, window.innerHeight * 0.42)) }),
+    fit: () => ({ max: 420, min: 32, maxLines: 2, oneLineFrom: 80, maxHeight: Math.max(160, Math.min(420, window.innerHeight * 0.42)) }),
   });
   return host;
 }
@@ -2131,7 +2016,7 @@ function createPixelWordmark(name        )              {
 // where the pointer is) but without its fade.
 
 // What can be lit: everything with a stepped edge that a visitor reads or presses.
-const LIT = '.card, .chip, .btn, .field, .install, .link-tile, .fact, .menu, .px';
+const LIT = '.card, .chip, .btn, .field, .install, .link-tile:not(.link-tile--plain), .fact, .menu, .px';
 
                                
                
@@ -2166,7 +2051,7 @@ function startPointerLight(root                         = document)             
     // The innermost lit thing wins, except that a card stays lit while the pointer is on a
     // tag or a link inside it.
     const target = (ev.target                  )?.closest?.(LIT)                      ;
-    const el = target && target.closest('.card') && !target.matches('.btn, .link-tile') ? (target.closest('.card')               ) : target;
+    const el = target && target.closest('.card') && !target.matches('.btn, .link-tile, .chip') ? (target.closest('.card')               ) : target;
     if (el !== current) {
       clear();
       current = el;
@@ -2298,19 +2183,20 @@ const LINK_ICONS = {
     '############',
     '............',
   ],
+  // The cat in a circle, cut out of the disc as on the real mark.
   github: [
-    '..##....##..',
-    '..###..###..',
-    '..########..',
-    '.##########.',
-    '.##..##..##.',
-    '.##..##..##.',
-    '.##########.',
-    '..########..',
     '...######...',
-    '#.##.##.##..',
-    '.##..##..##.',
-    '....#..#....',
+    '.##########.',
+    '##.######.##',
+    '##..####..##',
+    '##........##',
+    '##........##',
+    '##........##',
+    '###......###',
+    '.#.#....###.',
+    '.##.....###.',
+    '.###....###.',
+    '...#....#...',
   ],
   discord: [
     '............',
@@ -2488,16 +2374,19 @@ function fromMarkup(markup        )          {
 /**
  * Turns a link the screen already made safe (its href checked, its text set as text) into a
  * link tile: the pixel icon on a small plate, the label, the note under it and, for a link that
- * leaves the site, the external mark. Returns the same element.
+ * leaves the site, the external mark. A link the data gave without a usable address comes as a
+ * plain element (no href): it gets the same tile, without the mark, and stays text. Returns
+ * the same element.
  */
-function linkTile(anchor                   , options                  = {})                    {
+function linkTile                       (anchor   , options                  = {})    {
   const label = anchor.textContent ?? '';
   const href = anchor.getAttribute('href') ?? '';
   anchor.classList.add('link-tile');
+  if (!href) anchor.classList.add('link-tile--plain');
   anchor.replaceChildren();
   const plate = document.createElement('span');
   plate.className = 'link-tile__icon';
-  plate.append(fromMarkup(linkIconSVG(linkIconName(options.kind, href))));
+  plate.append(fromMarkup(linkIconSVG(href ? linkIconName(options.kind, href) : 'link')));
   const text = document.createElement('span');
   text.className = 'link-tile__text';
   const name = document.createElement('span');

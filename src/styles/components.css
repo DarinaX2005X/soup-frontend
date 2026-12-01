@@ -29,13 +29,9 @@
   --fill: var(--surface);
   --edge: var(--fill);
   --lit-r: 72px;
-  /* The edge, lit in two pixel steps around the pointer. */
-  --edge-paint: radial-gradient(
-    circle var(--lit-r) at var(--px-x, -999px) var(--px-y, -999px),
-    var(--glow) 0 34%,
-    color-mix(in oklab, var(--glow) 45%, var(--edge)) 34% 68%,
-    var(--edge) 68%
-  );
+  /* The edge: one colour, or lit in two pixel steps around the pointer while it is on the
+     element ([data-lit] below; a plain fill is cheaper to paint for everything else). */
+  --edge-paint: linear-gradient(var(--edge) 0 0);
   background:
     linear-gradient(var(--fill) 0 0) center / calc(100% - 2 * var(--b)) calc(100% - 4 * var(--n) - 2 * var(--b)) no-repeat,
     linear-gradient(var(--fill) 0 0) center / calc(100% - 2 * var(--n) - 2 * var(--b)) calc(100% - 2 * var(--n) - 2 * var(--b)) no-repeat,
@@ -48,6 +44,28 @@
     --edge var(--t-hover) var(--ease-out),
     color var(--t-hover) var(--ease-out),
     transform var(--t-press) var(--ease-out);
+}
+
+/* A plain plate without an edge: three layers are enough (cheaper to restyle and paint). */
+.btn:not(.btn--secondary),
+.status,
+.tag,
+.menu__item,
+.fact__value,
+.link-tile__icon {
+  background:
+    linear-gradient(var(--fill) 0 0) center / 100% calc(100% - 4 * var(--n)) no-repeat,
+    linear-gradient(var(--fill) 0 0) center / calc(100% - 2 * var(--n)) calc(100% - 2 * var(--n)) no-repeat,
+    linear-gradient(var(--fill) 0 0) center / calc(100% - 4 * var(--n)) 100% no-repeat;
+}
+
+[data-lit] {
+  --edge-paint: radial-gradient(
+    circle var(--lit-r) at var(--px-x, -999px) var(--px-y, -999px),
+    var(--glow) 0 34%,
+    color-mix(in oklab, var(--glow) 45%, var(--edge)) 34% 68%,
+    var(--edge) 68%
+  );
 }
 
 /* ---------- Material: the card's tile ----------
@@ -65,12 +83,7 @@
   --fill: var(--card);
   --edge: var(--card-edge);
   --lit-r: 150px;
-  --edge-paint: radial-gradient(
-    circle var(--lit-r) at var(--px-x, -999px) var(--px-y, -999px),
-    var(--glow) 0 26%,
-    color-mix(in oklab, var(--glow) 40%, var(--edge)) 26% 56%,
-    var(--edge) 56%
-  );
+  --edge-paint: linear-gradient(var(--edge) 0 0);
   --in: calc(var(--b) + 2 * var(--n));
   position: relative;
   isolation: isolate;
@@ -78,12 +91,8 @@
     var(--card-grain) right var(--in) bottom var(--in) / 132px 84px no-repeat,
     linear-gradient(var(--card-hi) 0 0) left var(--in) top var(--b) / calc(100% - 2 * var(--in)) 2px no-repeat,
     linear-gradient(var(--card-hi) 0 0) left var(--b) top var(--in) / 2px calc(100% - 2 * var(--in)) no-repeat,
-    linear-gradient(var(--card-hi) 0 0) left calc(var(--b) + var(--n)) top calc(var(--b) + var(--n)) / var(--n) 2px no-repeat,
-    linear-gradient(var(--card-hi) 0 0) left calc(var(--b) + var(--n)) top calc(var(--b) + var(--n)) / 2px var(--n) no-repeat,
     linear-gradient(var(--card-lo) 0 0) left var(--in) bottom var(--b) / calc(100% - 2 * var(--in)) 2px no-repeat,
     linear-gradient(var(--card-lo) 0 0) right var(--b) top var(--in) / 2px calc(100% - 2 * var(--in)) no-repeat,
-    linear-gradient(var(--card-lo) 0 0) right calc(var(--b) + var(--n)) bottom calc(var(--b) + var(--n)) / var(--n) 2px no-repeat,
-    linear-gradient(var(--card-lo) 0 0) right calc(var(--b) + var(--n)) bottom calc(var(--b) + var(--n)) / 2px var(--n) no-repeat,
     linear-gradient(var(--fill) 0 0) center / calc(100% - 2 * var(--b)) calc(100% - 4 * var(--n) - 2 * var(--b)) no-repeat,
     linear-gradient(var(--fill) 0 0) center / calc(100% - 2 * var(--n) - 2 * var(--b)) calc(100% - 2 * var(--n) - 2 * var(--b)) no-repeat,
     linear-gradient(var(--fill) 0 0) center / calc(100% - 4 * var(--n) - 2 * var(--b)) calc(100% - 2 * var(--b)) no-repeat,
@@ -123,6 +132,12 @@
 /* The lit edge is two pixels wide, so the light reads along it. */
 :is(.card, .tile, .link-tile, .facts--large .fact)[data-lit] {
   --b: 2px;
+  --edge-paint: radial-gradient(
+    circle var(--lit-r) at var(--px-x, -999px) var(--px-y, -999px),
+    var(--glow) 0 26%,
+    color-mix(in oklab, var(--glow) 40%, var(--edge)) 26% 56%,
+    var(--edge) 56%
+  );
 }
 .tile {
   padding: var(--pad-card);
@@ -859,20 +874,28 @@
   flex-direction: column;
   min-width: 0;
 }
+/* Words break only when one is longer than the whole line (a long address). */
 .link-tile__label {
   font-weight: var(--w-strong);
   line-height: var(--label-lh);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 .link-tile__note {
   color: var(--ink-2);
   font-size: var(--label-size);
   line-height: var(--label-lh);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+/* The mark of a link that leaves the site sits in the tile's corner, out of the text's way. */
+.link-tile:has(.link-tile__out) {
+  padding-inline-end: var(--s-6);
 }
 .link-tile__out {
-  flex: none;
-  align-self: flex-start;
+  position: absolute;
+  top: var(--s-2);
+  inset-inline-end: var(--s-2);
   color: var(--ink-2);
   transition:
     transform var(--t-hover) steps(2, jump-end),
@@ -882,9 +905,24 @@
   color: var(--accent-ink);
   transform: translate(2px, -2px);
 }
+/* A link the data gave without a usable address: the same tile, as text, without the mark
+   and without a hover that would promise a click. */
+.link-tile--plain:hover {
+  --fill: var(--card);
+}
+.link-tile--plain .link-tile__icon,
+.link-tile--plain:hover .link-tile__icon {
+  --fill: var(--sunk);
+  color: var(--ink-2);
+}
 /* Compact: the footer's columns. Same tile, a smaller icon plate. */
 .link-tiles--compact {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 184px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 152px), 1fr));
+}
+@media (min-width: 640px) {
+  .link-tiles--compact {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 184px), 1fr));
+  }
 }
 .link-tiles--compact .link-tile {
   min-height: 56px;
@@ -975,18 +1013,18 @@
   /* Any stepped shape: the kit's components and any element with class .px. A container
      whose stretched link has focus (.card__link, or .px__link in your own rows) rings too.
      position: relative only when nothing else positions the element (zero specificity). */
-  :is(.px, .btn, .chip, .tag, .card, .field, .install):focus-visible,
+  :is(.px, .btn, .chip, .tag, .card, .field, .install, .link-tile):focus-visible,
   :is(.px, .card):has(:is(.card__link, .px__link):focus-visible) {
     outline: none;
   }
-  :where(.px, .btn, .chip, .tag, .card, .field, .install):where(:focus-visible, :has(:is(.card__link, .px__link):focus-visible)) {
+  :where(.px, .btn, .chip, .tag, .card, .field, .install, .link-tile):where(:focus-visible, :has(:is(.card__link, .px__link):focus-visible)) {
     position: relative;
   }
   .card__link:focus-visible,
   .px__link:focus-visible {
     outline: none;
   }
-  :is(.px, .btn, .chip, .tag, .card, .field, .install):focus-visible::before,
+  :is(.px, .btn, .chip, .tag, .card, .field, .install, .link-tile):focus-visible::before,
   :is(.px, .card):has(:is(.card__link, .px__link):focus-visible)::before {
     --ring-w: 2px;
     content: "";
@@ -1064,11 +1102,6 @@
   opacity: 1;
 }
 
-/* ---------- Letters assembling (src/kit/revealText.ts, retired with it) ---------- */
-.reveal-overlay {
-  pointer-events: none;
-}
-
 /* ---------- The name in pixels (src/kit/pixelName.ts) ----------
    attachPixelName(h1, { variant: 'hero' }) on the first screen's name; the footer scene makes
    its own wordmark. The text stays in the element (readable, selectable, found by screen
@@ -1076,11 +1109,13 @@
 :where(.pixel-name) {
   position: relative;
 }
+/* The glyphs hide under their pixels; the text keeps its colour for contrast checks and
+   selection. */
 .pixel-name.is-pixel {
-  color: transparent;
+  -webkit-text-fill-color: transparent;
 }
 .pixel-name.is-pixel::selection {
-  color: var(--ink);
+  -webkit-text-fill-color: var(--ink);
 }
 .pixel-name__canvas {
   position: absolute;
@@ -1107,6 +1142,9 @@
 /* The name as a first screen headline: the kit sizes it (short names larger). */
 .hero-name {
   width: 100%;
+  /* The letters stand taller than a line this tight (ascent and descent take 1.24 em):
+     the padding keeps them clear of the words above and below. */
+  padding-block: 0.16em;
   font-size: var(--display-size);
   line-height: 0.92;
   letter-spacing: -0.045em;

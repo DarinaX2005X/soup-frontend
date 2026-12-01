@@ -18,9 +18,6 @@ export type { StatusLike } from './statusChip';
 export { createInstallBlock } from './installBlock';
 export { startPixelField } from './pixelField';
 export type { PixelField, PixelFieldOptions } from './pixelField';
-// Kept until the first screen switches to attachPixelName; then removed with its file.
-export { revealText } from './revealText';
-export type { RevealOptions } from './revealText';
 export { attachPixelName, createPixelWordmark, fitName, heroFit } from './pixelName';
 export type { PixelName, PixelNameOptions, FitOptions } from './pixelName';
 export { startPointerLight } from './pointerLight';

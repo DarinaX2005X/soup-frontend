@@ -21,7 +21,9 @@ export function groupHead(group: StatusGroup, headingId: string): HTMLElement {
   const meaning = MEANING[group.kind]?.(group.kind === 'other' ? new Set(group.projects.map((p) => p.status.key)).size === 1 : count === 1);
   return h(
     'div',
-    { class: 'home-group__head' },
+    // The pixel field draws this state's picture large under the head where there is room
+    // (home.css says where: --field-picture).
+    { class: 'home-group__head', 'data-field': 'picture', 'data-picture': group.kind },
     kitNode(statePictureSVG(group.kind, { className: 'home-group__pic' })),
     h(
       'div',

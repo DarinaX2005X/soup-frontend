@@ -59,32 +59,28 @@ let target: ThemeChoice = currentChoice();
 function switchTheme(choice: ThemeChoice, from: Element): void {
   const before = shownTheme(target);
   target = choice;
-  // Colour transitions are held off while the theme changes, so no surface passes through an
-  // in-between colour. Under reduced motion they last 0 ms anyway: switching the hold on and
-  // off would only cost the slow phone a second restyle of the whole page.
-  const hold = !reducedMotion();
+  // Colour transitions the change starts are finished on the spot, so no surface passes
+  // through an in-between colour. (A rule that turned every transition off and on again made
+  // the slow phone restyle the whole page twice more.)
   const swap = () => {
-    if (hold) root.dataset.switching = 'theme';
     applyChoice(choice);
+    if (typeof document.getAnimations !== 'function') return;
+    for (const animation of document.getAnimations()) {
+      if (typeof CSSTransition !== 'undefined' && animation instanceof CSSTransition) animation.finish();
+    }
   };
-  const settle = () => {
-    if (hold) requestAnimationFrame(() => requestAnimationFrame(() => delete root.dataset.switching));
-  };
-
   if (frontRunning() || !document.startViewTransition || reducedMotion() || shownTheme(choice) === before) {
     cancelFront();
     swap();
-    settle();
     return;
   }
 
   const box = from.getBoundingClientRect();
-  const transition = startFront('theme', swap, {
+  startFront('theme', swap, {
     x: box.left + box.width / 2,
     y: box.top + box.height / 2,
     duration: REVEAL_MS,
   });
-  transition.finished.finally(settle);
 }
 
 // ---------- the switch ----------
