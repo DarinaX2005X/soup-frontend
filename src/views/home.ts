@@ -5,7 +5,6 @@ import { h, type View } from '../dom';
 import { renderHero } from './home/hero';
 import { renderProjectList } from './home/list';
 import { prefersLessMotion } from './home/parts';
-import { keepPlace, restorePlace } from './home/place';
 import './home/home.css';
 
 export function renderHome(site: Site): View {
@@ -16,7 +15,5 @@ export function renderHome(site: Site): View {
   };
   const hero = renderHero(site, browse);
   const content = h('main', { class: 'home', id: 'main' }, hero, list.section);
-  keepPlace(content);
-  restorePlace(content);
   return { title: site.company.name || 'Projects', content };
 }
