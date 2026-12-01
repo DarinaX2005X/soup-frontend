@@ -24,6 +24,8 @@ export function normalizeSite(input: unknown, siteUrl: string): Site {
   const ids = new Set(projects.map((p) => p.id));
   for (const project of projects) {
     if (project.parentId === project.id || (project.parentId && !ids.has(project.parentId))) {
+      // Not a link to another project, but still a field of the data: kept as text.
+      project.parentText = project.parentId;
       project.parentId = null;
     }
   }
@@ -69,6 +71,7 @@ function normalizeProject(raw: Raw, index: number, usedIds: Set<string>, siteUrl
       .filter((f) => f.title || f.text),
     image: resolveImage(text(raw.image), siteUrl),
     parentId: text(raw.parent) || null,
+    parentText: '',
     featured: raw.featured === true,
     updated: text(raw.updated),
   };
@@ -87,22 +90,23 @@ function compareProjects(a: Project, b: Project): number {
 /**
  * Same host as site.json (or an inline data: image) → local, shown as <img>.
  * Another host → external: never requested on load, the gate forbids requests outside 127.0.0.1.
- * Anything else (javascript:, file:, garbage) → no image.
+ * Anything else (javascript:, file:, garbage) → unusable: never a picture, shown as text.
  */
 export function resolveImage(value: string, siteUrl: string): ProjectImage | null {
   if (!value) return null;
+  const raw = value;
   if (/^data:image\/(png|jpe?g|gif|webp|avif|svg\+xml)[;,]/i.test(value)) {
-    return { kind: 'local', src: value };
+    return { kind: 'local', src: value, raw };
   }
   let url: URL;
   try {
     url = new URL(value, siteUrl);
   } catch {
-    return null;
+    return { kind: 'unusable', raw };
   }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
-  if (url.origin === new URL(siteUrl).origin) return { kind: 'local', src: url.href };
-  return { kind: 'external', url: url.href, host: url.host };
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return { kind: 'unusable', raw };
+  if (url.origin === new URL(siteUrl).origin) return { kind: 'local', src: url.href, raw };
+  return { kind: 'external', url: url.href, host: url.host, raw };
 }
 
 function links(value: unknown): Link[] {

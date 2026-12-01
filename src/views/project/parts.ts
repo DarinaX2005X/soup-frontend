@@ -3,6 +3,7 @@ import type { Project } from '../../data';
 import { dataText, h } from '../../dom';
 import { createProjectMark, createStatusChip, pixelIcon, type IconName } from '../../kit';
 import { projectHref } from '../../router';
+import { projectIcon } from '../home/parts';
 
 /** A kit icon as an element. The kit returns fixed SVG markup with no data in it. */
 export function icon(name: IconName): Element {
@@ -32,7 +33,7 @@ export function projectRow(p: Project): HTMLElement {
   return h(
     'a',
     { class: 'pp-row px mark-host', href: projectHref(p.id) },
-    mark(p, 's'),
+    projectIcon(p, 'mark--s'),
     h(
       'span',
       { class: 'pp-row__text' },

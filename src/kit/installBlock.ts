@@ -54,6 +54,8 @@ export function createInstallBlock(command: string, label = 'Install command'): 
   const code = document.createElement('code');
   code.className = 'install__cmd';
   code.textContent = command;
+  // A long command scrolls inside the block; the keyboard can scroll it too.
+  code.tabIndex = 0;
 
   const button = document.createElement('button');
   button.type = 'button';

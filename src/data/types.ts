@@ -36,12 +36,15 @@ export interface Feature {
 
 /**
  * local: a file on this site (or a data: image), safe to put in <img src>.
- * external: a file on another host. It is never requested while the page loads;
- * the view shows the host and lets the visitor open it on purpose.
+ * external: a file on another host. It is never requested while the page loads; the project
+ * page shows its address as a link the visitor can follow on purpose.
+ * unusable: a value that is not an address of a picture (javascript:, garbage). Shown as text.
+ * `raw` is always the value exactly as the data gave it.
  */
 export type ProjectImage =
-  | { kind: 'local'; src: string }
-  | { kind: 'external'; url: string; host: string };
+  | { kind: 'local'; src: string; raw: string }
+  | { kind: 'external'; url: string; host: string; raw: string }
+  | { kind: 'unusable'; raw: string };
 
 export interface Project {
   id: string;
@@ -64,6 +67,11 @@ export interface Project {
   image: ProjectImage | null;
   /** id of an existing other project, otherwise null. */
   parentId: string | null;
+  /**
+   * The parent as the data names it when it is not another project of the list (an id that
+   * does not exist, or the project itself). Shown as plain text; '' otherwise.
+   */
+  parentText: string;
   featured: boolean;
   /** YYYY-MM-DD as given, '' when missing. See formatDate(). */
   updated: string;

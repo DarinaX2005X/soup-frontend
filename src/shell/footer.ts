@@ -25,7 +25,7 @@ export function createFooter(site: Site): HTMLElement {
         { class: 'container site-footer__grid' },
         h(
           'div',
-          { class: 'site-footer__about' },
+          { class: 'site-footer__about', id: 'about', tabindex: '-1' },
           company.name &&
             h(
               'div',
@@ -74,7 +74,7 @@ function contactColumn(company: Company): HTMLElement | null {
   if (!company.email && groups.length === 0) return null;
   return h(
     'div',
-    { class: 'site-footer__contact' },
+    { class: 'site-footer__contact', id: 'contact', tabindex: '-1' },
     company.email &&
       h(
         'div',

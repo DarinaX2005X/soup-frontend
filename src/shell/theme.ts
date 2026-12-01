@@ -10,7 +10,7 @@
 import { pixelIcon, type IconName } from '../kit';
 import { h } from '../dom';
 import { kitElement, reducedMotion } from './kitDom';
-import { startFront, type Front } from './pixelFront';
+import { cancelFront, frontRunning, startFront } from './pixelFront';
 
 export type ThemeChoice = 'system' | 'light' | 'dark';
 
@@ -49,13 +49,15 @@ function applyChoice(choice: ThemeChoice): void {
 
 const REVEAL_MS = 760;
 
-let running: Front | null = null;
-/** The choice being shown or on its way: a switch in progress applies it a moment later. */
+/** The choice being shown or on its way. */
 let target: ThemeChoice = currentChoice();
 
-/** Switches the theme with the pixel front growing out of `from` (the theme button). */
+/**
+ * Switches the theme with the pixel front growing out of `from` (the theme button). While
+ * another change is running (a screen change, or the previous switch) it ends that one and
+ * switches at once.
+ */
 function switchTheme(choice: ThemeChoice, from: Element): void {
-  running?.cancel();
   const before = shownTheme(target);
   target = choice;
   const swap = () => {
@@ -64,26 +66,20 @@ function switchTheme(choice: ThemeChoice, from: Element): void {
   };
   const settle = () => requestAnimationFrame(() => requestAnimationFrame(() => delete root.dataset.switching));
 
-  if (!document.startViewTransition || reducedMotion() || shownTheme(choice) === before) {
+  if (frontRunning() || !document.startViewTransition || reducedMotion() || shownTheme(choice) === before) {
+    cancelFront();
     swap();
     settle();
     return;
   }
 
   const box = from.getBoundingClientRect();
-  const { transition, front } = startFront('theme', swap, {
+  const transition = startFront('theme', swap, {
     x: box.left + box.width / 2,
     y: box.top + box.height / 2,
     duration: REVEAL_MS,
   });
-  running = front;
-  transition.finished.finally(() => {
-    // A newer switch may already be running; it owns the clean-up then.
-    if (running !== front) return;
-    running = null;
-    delete root.dataset.transition;
-    settle();
-  });
+  transition.finished.finally(settle);
 }
 
 // ---------- the switch ----------

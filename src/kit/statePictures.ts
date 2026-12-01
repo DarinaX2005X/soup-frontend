@@ -9,20 +9,20 @@
 export type PictureKind = 'released' | 'beta' | 'in_development' | 'archived' | 'other' | 'no-results' | 'not-found';
 
 const PICTURES: Record<PictureKind, readonly string[]> = {
-  // A finished tile with a check: ready to use.
+  // A tile with a check, drawn as an outline like the other pictures: ready to use.
   released: [
+    '............',
     '.ssssssssss.',
-    'ssssssssssss',
-    'ssssssssssss',
-    'sssssssssccs',
-    'ssssssssccss',
-    'sccssssccsss',
-    'ssccssccssss',
-    'sssccccsssss',
-    'ssssccssssss',
-    'ssssssssssss',
-    'dddddddddddd',
+    'swwwwwwwwwws',
+    'swwwwwwwwwws',
+    'swwwwwwwssws',
+    'swwwwwwsswws',
+    'swsswwsswwws',
+    'swwsssswwwws',
+    'swwwsswwwwws',
+    'swwwwwwwwwws',
     '.dddddddddd.',
+    '............',
   ],
   // A flask with bubbles rising: being tried out.
   beta: [

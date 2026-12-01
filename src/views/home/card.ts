@@ -1,13 +1,17 @@
 // One project in the list: what it does, who it is for, and whether it can be used today,
 // readable without opening it. The whole card opens the project page.
+//
+// Every card is the same object on the same grid: one width, a height that follows its own
+// text, and nothing cut off. A project the company wants to stand out (featured) is the same
+// card raised off the page: an accent edge and a hard pixel shadow, the way the site's pixel
+// things are lit. The list puts featured cards first in their group.
 import type { Project } from '../../data';
 import { dataText, h } from '../../dom';
 import { createStatusChip } from '../../kit';
 import { projectHref } from '../../router';
 import { projectIcon } from './parts';
 
-/** wide: a featured card that takes a whole row on large screens. */
-export function projectCard(p: Project, parent: Project | null, wide = false): HTMLElement {
+export function projectCard(p: Project, parent: Project | null): HTMLElement {
   const summary = p.summary || p.tagline;
   // A tag that only repeats the category adds nothing next to it.
   const tags = p.tags.filter((tag) => tag.toLocaleLowerCase() !== p.category.toLocaleLowerCase());
@@ -16,15 +20,15 @@ export function projectCard(p: Project, parent: Project | null, wide = false): H
   const noteNamesParent = Boolean(parent && findName(p.statusNote, parent.name) >= 0);
   return h(
     'article',
-    { class: `card${p.featured ? ' card--featured' : ''}${wide ? ' home-card--wide' : ''}` },
+    { class: `card home-card${p.featured ? ' card--featured' : ''}` },
     h(
       'div',
       { class: 'card__head' },
-      projectIcon(p, p.featured ? '' : 'mark--m'),
+      projectIcon(p, 'mark--m'),
       h(
         'div',
         { class: 'card__titles' },
-        h('h4', { class: 'card__name home-card__name' }, dataText('a', p.name, { class: 'card__link', href: projectHref(p.id) })),
+        h('h4', { class: 'card__name' }, dataText('a', p.name, { class: 'card__link', href: projectHref(p.id) })),
         h(
           'div',
           { class: 'status-line' },
@@ -36,20 +40,15 @@ export function projectCard(p: Project, parent: Project | null, wide = false): H
           h('p', { class: 'home-card__part t-label t-quiet' }, 'Part of ', parentLink(parent)),
       ),
     ),
-    h(
-      'div',
-      { class: 'home-card__body' },
-      summary && dataText('p', summary, { class: 'card__summary home-card__summary' }),
-      p.audience &&
-        h('p', { class: 'card__audience home-card__audience' }, h('b', {}, 'For '), dataText('span', p.audience)),
-      (p.category || tags.length > 0) &&
-        h(
-          'div',
-          { class: 'card__foot' },
-          p.category && dataText('span', p.category, { class: 'home-card__category t-label t-strong' }),
-          tags.map((tag) => dataText('span', tag, { class: 'tag' })),
-        ),
-    ),
+    summary && dataText('p', summary, { class: 'card__summary' }),
+    p.audience && h('p', { class: 'card__audience' }, h('b', {}, 'For '), dataText('span', p.audience)),
+    (p.category || tags.length > 0) &&
+      h(
+        'div',
+        { class: 'card__foot' },
+        p.category && dataText('span', p.category, { class: 'home-card__category t-label t-strong' }),
+        tags.map((tag) => dataText('span', tag, { class: 'tag' })),
+      ),
   );
 }
 

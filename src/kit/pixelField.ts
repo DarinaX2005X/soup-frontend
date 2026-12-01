@@ -12,7 +12,8 @@
 //   bottom line;
 // - the pointer: a small ring of lit squares in the accent breathes around it, and where it
 //   moves it leaves a short trail of squares that shrink back into the field; the company
-//   sprite hops when the pointer comes near it.
+//   sprite hops when the pointer comes near it. Over text and controls the ring and trail
+//   fade away, so they never sit under the words being read.
 //
 // It starts after the page is idle, draws about 20 frames a second, stops on a hidden tab and
 // when its host is off screen, and under prefers-reduced-motion draws still frames only.
@@ -48,6 +49,8 @@ const RING = 6; // px, half width of that ring
 const TRAIL_MS = 520; // how long a square lit by the passing pointer takes to fade
 const TRAIL_R = 11; // px, reach of one trail point
 const FRAME_MS = 50;
+// What a visitor reads or presses: the pointer ring keeps away from it.
+const CONTENT = 'p, h1, h2, h3, h4, li, dt, dd, a, button, input, label, code, figure, img, svg, .card, .px, .status, .tag, .chip, .install, .field';
 const SPRITE_STEP_MS = 900;
 
 function hash2(x: number, y: number, seed: number): number {
@@ -112,6 +115,9 @@ export function startPixelField(host: HTMLElement, options: PixelFieldOptions = 
   let visible = true;
   let stopped = false;
   let pointer: { x: number; y: number } | null = null;
+  // Is the pointer over something to read or press? Then the ring fades out (0..1 below).
+  let overContent = false;
+  let lensLevel = 0;
   const trail: Array<{ x: number; y: number; at: number }> = [];
   let hopUntil = 0;
   const started = performance.now();
@@ -247,7 +253,9 @@ export function startPixelField(host: HTMLElement, options: PixelFieldOptions = 
       }
     }
 
-    const lensOn = pointer !== null && !still && finePointer.matches;
+    lensLevel += ((pointer && !overContent ? 1 : 0) - lensLevel) * 0.35;
+    if (lensLevel < 0.02) lensLevel = 0;
+    const lensOn = pointer !== null && lensLevel > 0 && !still && finePointer.matches;
     const lensR = LENS + 4 * Math.sin(t * 4.2);
     while (trail.length && now - trail[0].at > TRAIL_MS) trail.shift();
     let reach = lensR + 3 * RING;
@@ -324,7 +332,7 @@ export function startPixelField(host: HTMLElement, options: PixelFieldOptions = 
         if (lensOn && Math.abs(y - pointer!.y) < reach && Math.abs(x - pointer!.x) < reach) {
           const d = Math.hypot(x - pointer!.x, y - pointer!.y);
           const ring = Math.exp(-((d - lensR) * (d - lensR)) / (2 * RING * RING));
-          if (d < lensR * 0.6) v *= 0.3;
+          if (d < lensR * 0.6) v *= 1 - 0.7 * lensLevel;
           let lit = ring * 0.75;
           for (const p of trail) {
             const age = (now - p.at) / TRAIL_MS;
@@ -332,6 +340,7 @@ export function startPixelField(host: HTMLElement, options: PixelFieldOptions = 
             const e = Math.hypot(x - p.x, y - p.y);
             if (e < TRAIL_R) lit = Math.max(lit, (1 - age) * (1 - (e / TRAIL_R) * 0.5));
           }
+          lit *= lensLevel;
           v += lit * calmF * calmF;
           h = lit > 0.5 && calmF > 0.5 ? 1 : 0;
         }
@@ -395,6 +404,7 @@ export function startPixelField(host: HTMLElement, options: PixelFieldOptions = 
 
   const onVisibility = () => play();
   const onPointer = (e: PointerEvent) => {
+    overContent = Boolean((e.target as Element | null)?.closest?.(CONTENT));
     const r = host.getBoundingClientRect();
     pointer = { x: e.clientX - r.left, y: e.clientY - r.top };
     // Every few pixels of travel leaves a lit point behind.

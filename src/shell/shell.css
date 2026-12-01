@@ -28,19 +28,26 @@ body {
 
 /* ---------- Header ---------- */
 
+/* The bar is in index.html from the first paint with its final height, so filling it moves
+   nothing. The company keeps its whole name; when name and links do not fit on one line,
+   the links and the theme switch move to a second line, aligned to the end. */
 .site-header__bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--gap-stack);
+  gap: var(--s-2) var(--gap-stack);
+  min-height: calc(var(--control-h) + 2 * var(--s-4));
   padding-block: var(--s-4);
 }
 
 .site-brand {
   display: inline-flex;
+  flex: 1 1 max-content;
   align-items: center;
   gap: var(--s-3);
   min-width: 0;
+  max-width: max-content;
   min-height: var(--control-h);
   color: inherit;
   text-decoration: none;
@@ -68,10 +75,53 @@ body {
   transform: translateY(1px);
 }
 
-/* The theme switch stays at the end of the bar however long the company name is. */
-.site-header__theme {
+.site-header__end {
+  display: flex;
   flex: none;
+  align-items: center;
+  gap: var(--s-2);
   margin-inline-start: auto;
+}
+
+/* A few ways on, as quiet words; under the pointer the pixel underline of the kit's links. */
+.site-nav__list {
+  display: flex;
+  align-items: center;
+}
+.site-nav__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  min-height: var(--control-h);
+  padding-inline: var(--s-2);
+  color: var(--ink);
+  font-weight: var(--w-strong);
+  text-decoration: none;
+  background: linear-gradient(90deg, var(--accent) 50%, transparent 0) left calc(50% + 0.8em) / 4px 2px repeat-x;
+  background-size: 0 2px;
+  transition:
+    color var(--t-hover) var(--ease-out),
+    background-size var(--t-hover) steps(4, jump-end);
+}
+.site-nav__link:hover {
+  color: var(--accent-ink);
+  background-size: 4px 2px;
+}
+.site-nav__link:active {
+  transform: translateY(1px);
+}
+.site-nav__link .icon {
+  width: 16px;
+  height: 16px;
+}
+/* The company's own site or code is a third way on where there is room for it. */
+@media (max-width: 639px) {
+  .site-nav__link--out {
+    display: none;
+  }
+  .site-nav__link {
+    padding-inline: var(--s-2);
+  }
 }
 
 /* ---------- Footer ---------- */

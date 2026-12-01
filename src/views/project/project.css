@@ -2,10 +2,11 @@
   Project page layout. Colours, type, corners and components come from the kit
   (src/styles); this file only places them, using tokens.
 
-  Desktop: the story in six columns on the left, the panel and the facts in five on
-  the right, one empty column between them. Below 1024 px the two columns dissolve
-  (display: contents) and their pieces are put in reading order for one column:
-  intro, panel, links, story, related projects, details.
+  Desktop: the story in six columns on the left (intro, description, features), the
+  panel and the facts in five on the right (numbers, links, related projects, details).
+  Below 1024 px the two columns dissolve (display: contents) and their pieces are put in
+  reading order for one column: intro, panel, description, numbers, features, links,
+  related projects, details.
 */
 
 .pp {
@@ -63,19 +64,23 @@
   order: 3;
   margin-top: var(--s-6);
 }
-.pp-block--links {
+.pp-block--about {
   order: 4;
 }
-.pp-block--numbers,
-.pp-block--features,
-.pp-block--about {
+.pp-block--numbers {
   order: 5;
 }
-.pp-block--related {
+.pp-block--features {
   order: 6;
 }
-.pp-block--details {
+.pp-block--links {
   order: 7;
+}
+.pp-block--related {
+  order: 8;
+}
+.pp-block--details {
+  order: 9;
 }
 
 .pp-block {
@@ -108,7 +113,7 @@
   }
   .pp-layout:has(.pp-block--links) .pp-block--details {
     grid-column: 2;
-    order: 4;
+    order: 7;
   }
 }
 
@@ -134,6 +139,22 @@
   .pp-ready {
     margin-top: 0;
   }
+  /* The description follows the introduction closely: it is the same story, told longer. */
+  .pp-main > .pp-block--about {
+    margin-top: var(--s-8);
+  }
+}
+/* The numbers in the narrow side: the value plate keeps the heading size, the label wraps
+   beside it. */
+.pp-side .facts--large .fact__value {
+  font-size: var(--heading-size);
+}
+
+.pp [hidden] {
+  display: none;
+}
+.pp-detail__url {
+  overflow-wrap: anywhere;
 }
 
 /* ---------- Introduction: what it is and who it is for ---------- */

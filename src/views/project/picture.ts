@@ -1,9 +1,14 @@
 // The project's picture. A local file takes the place of the mark when it is roughly square
-// (a logo or an icon); a wide or tall one (a screenshot) gets its own frame below the
-// introduction, so it is never cropped. A file on another host is not requested until the
-// visitor asks for it. Whatever fails to load falls back to the mark, never to an empty box.
+// (a logo or an icon), in the same tile and size as a mark; a wide or tall one (a screenshot)
+// gets its own frame below the introduction, so it is never cropped.
+//
+// A picture that cannot be shown still is a field of the data, so its value is listed in the
+// details: a file on another host as a link to it (it is never requested while the page
+// loads), a value that is not an address of a picture as text, and a file of this site that
+// failed to load as its path. Whatever fails falls back to the mark, never to an empty box.
 import type { Project } from '../../data';
-import { dataText, h } from '../../dom';
+import { dataLink, dataText, h } from '../../dom';
+import { safeHref } from '../../data';
 import { mark } from './parts';
 
 export interface Picture {
@@ -11,21 +16,37 @@ export interface Picture {
   tile: Element;
   /** A frame for a wide picture, hidden until the picture turns out to be wide. */
   frame: HTMLElement | null;
-  /** The offer to load a picture from another host, for the details. */
-  remote: HTMLElement | null;
+  /** The value of the picture field for the details, when the picture is not shown. */
+  detail: HTMLElement | null;
 }
 
 const SQUARE = { min: 0.8, max: 1.25 };
 
 export function projectPicture(p: Project): Picture {
-  if (!p.image) return { tile: mark(p, 'xl'), frame: null, remote: null };
-  if (p.image.kind === 'external') {
-    return { tile: mark(p, 'xl'), frame: null, remote: remotePicture(p.image.url, p.image.host) };
+  const image = p.image;
+  if (!image) return { tile: mark(p, 'xl'), frame: null, detail: null };
+  if (image.kind === 'external') {
+    const link = dataLink({ kind: 'other', label: image.raw, url: image.url, href: safeHref(image.url) }, { class: 'link pp-detail__url' });
+    return { tile: mark(p, 'xl'), frame: null, detail: link };
+  }
+  if (image.kind === 'unusable') {
+    return { tile: mark(p, 'xl'), frame: null, detail: dataText('span', image.raw, { class: 'pp-detail__url' }) };
   }
 
   const img = h('img', { class: 'mark-img mark--xl', alt: '', decoding: 'async' });
   const frame = h('figure', { class: 'pp-shot px', hidden: true });
-  img.addEventListener('error', () => img.replaceWith(mark(p, 'xl')), { once: true });
+  // Filled only if the file does not load; until then the details have no picture row.
+  const detail = h('span', { class: 'pp-detail__url', hidden: true });
+  img.addEventListener(
+    'error',
+    () => {
+      img.replaceWith(mark(p, 'xl'));
+      detail.replaceChildren(dataText('span', image.raw), h('span', { class: 't-quiet' }, ', the file could not be loaded'));
+      detail.hidden = false;
+      detail.dispatchEvent(new Event('picture-detail', { bubbles: true }));
+    },
+    { once: true },
+  );
   img.addEventListener(
     'load',
     () => {
@@ -38,30 +59,6 @@ export function projectPicture(p: Project): Picture {
     },
     { once: true },
   );
-  img.src = p.image.src;
-  return { tile: img, frame, remote: null };
-}
-
-function remotePicture(url: string, host: string): HTMLElement {
-  const button = h('button', { type: 'button', class: 'btn btn--secondary' }, 'Show picture');
-  const note = h('p', { class: 't-body' }, 'The picture is on ', dataText('span', host, { class: 't-strong' }), '. It loads only if you ask for it.');
-  const box = h('div', { class: 'pp-remote' }, note, button);
-
-  button.addEventListener('click', () => {
-    button.disabled = true;
-    button.textContent = 'Loading picture';
-    const img = h('img', { class: 'pp-remote__img', alt: 'Picture of the project' });
-    img.addEventListener(
-      'load',
-      () => box.replaceChildren(img, h('p', { class: 't-label t-quiet' }, 'Loaded from ', dataText('span', host), '.')),
-      { once: true },
-    );
-    img.addEventListener(
-      'error',
-      () => box.replaceChildren(h('p', { class: 't-body' }, 'The picture could not be loaded from ', dataText('span', host), '.')),
-      { once: true },
-    );
-    img.src = url;
-  });
-  return box;
+  img.src = image.src;
+  return { tile: img, frame, detail };
 }

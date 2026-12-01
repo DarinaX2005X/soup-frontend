@@ -1,14 +1,17 @@
 // Project page, #/projects/<id>.
 // It answers three questions first, in plain words: what this is, who it is for and whether it
-// can be used today. Everything else (numbers, features, the long description, links, related
-// projects and details) follows for whoever wants more. Every block is built only when its
-// field has a value, so a project with three fields gets a short page, not a page of holes.
+// can be used today. Then the project in the company's own words (the description), what it
+// can do, and beside it the numbers, links, related projects and details. Every block is
+// built only when its field has a value, so a project with three fields gets a short page,
+// not a page of holes.
 import './project/project.css';
 import { getChildren, getParent, groupLinks, type Project, type Site } from '../data';
 import { dataLink, dataText, h, type View } from '../dom';
-import { homeHref, projectHref } from '../router';
+import { projectHref } from '../router';
 import { createStatusChip } from '../kit';
-import { block, icon, mark, projectRow } from './project/parts';
+import { asReturnLink } from '../shell/navigation';
+import { block, icon, projectRow } from './project/parts';
+import { projectIcon } from './home/parts';
 import { projectPicture } from './project/picture';
 import { readinessPanel } from './project/readiness';
 
@@ -16,8 +19,9 @@ export function renderProject(site: Site, p: Project): View {
   const parent = getParent(site, p);
   const picture = projectPicture(p);
 
-  // Desktop: the story on the left, the panel and the facts on the right. On a phone the
-  // same pieces become one column: intro, panel, links, story, related, details.
+  // Desktop: the story on the left (what it is, the description, what it can do), the
+  // panel and the facts on the right. On a phone the same pieces become one column in
+  // reading order: intro, panel, description, numbers, features, links, related, details.
   const content = h(
     'main',
     { class: 'pp container' },
@@ -25,14 +29,15 @@ export function renderProject(site: Site, p: Project): View {
     h(
       'div',
       { class: 'pp-layout' },
-      h('div', { class: 'pp-main' }, intro(p, picture.tile), picture.frame, ...story(p)),
+      h('div', { class: 'pp-main' }, intro(p, picture.tile), picture.frame, about(p), features(p)),
       h(
         'div',
         { class: 'pp-side' },
         readinessPanel(p),
+        numbers(p),
         links(p),
         related(site, p, parent),
-        details(site, p, picture.remote),
+        details(site, p, picture.detail),
       ),
     ),
     pageEnd(site, p),
@@ -48,7 +53,7 @@ function crumbs(parent: Project | null): HTMLElement {
     h(
       'ol',
       { class: 'pp-crumbs__list t-label' },
-      h('li', {}, h('a', { class: 'pp-crumbs__home link', href: homeHref() }, icon('back'), 'All projects')),
+      h('li', {}, asReturnLink(h('a', { class: 'pp-crumbs__home link' }, icon('back'), 'All projects'))),
       parent &&
         h(
           'li',
@@ -82,70 +87,68 @@ function intro(p: Project, tile: Element): HTMLElement {
   );
 }
 
-/** Numbers, features and the long description: the detail for whoever reads on. */
-function story(p: Project): HTMLElement[] {
-  const parts: HTMLElement[] = [];
+/** The long description, right after the summary: the project in the company's words. */
+function about(p: Project): HTMLElement | false {
+  return (
+    p.description.length > 0 &&
+    block(
+      'about',
+      'About',
+      't-heading',
+      h(
+        'div',
+        { class: 'pp-about t-reading' },
+        p.description.map((paragraph) => dataText('p', paragraph, { class: 't-body' })),
+      ),
+    )
+  );
+}
 
-  if (p.highlights.length > 0) {
-    parts.push(
-      block(
-        'numbers',
-        'In numbers',
-        't-heading',
-        h(
-          'ul',
-          { class: 'facts facts--large' },
-          p.highlights.map((x) =>
-            h(
-              'li',
-              { class: 'fact' },
-              x.value && dataText('span', x.value, { class: 'fact__value' }),
-              x.label && dataText('span', x.label, { class: 'fact__label' }),
-            ),
+function features(p: Project): HTMLElement | false {
+  return (
+    p.features.length > 0 &&
+    block(
+      'features',
+      'What it can do',
+      't-heading',
+      h(
+        'ul',
+        { class: 'pp-features' },
+        p.features.map((f) =>
+          h(
+            'li',
+            { class: 'pp-feature' },
+            f.title && dataText('h3', f.title, { class: 't-subheading' }),
+            f.text && dataText('p', f.text, { class: 't-body' }),
           ),
         ),
       ),
-    );
-  }
+    )
+  );
+}
 
-  if (p.features.length > 0) {
-    parts.push(
-      block(
-        'features',
-        'What it can do',
-        't-heading',
-        h(
-          'ul',
-          { class: 'pp-features' },
-          p.features.map((f) =>
-            h(
-              'li',
-              { class: 'pp-feature' },
-              f.title && dataText('h3', f.title, { class: 't-subheading' }),
-              f.text && dataText('p', f.text, { class: 't-body' }),
-            ),
+/** Key numbers, beside the story on a desktop. */
+function numbers(p: Project): HTMLElement | false {
+  return (
+    p.highlights.length > 0 &&
+    block(
+      'numbers',
+      'In numbers',
+      't-subheading',
+      h(
+        'ul',
+        { class: 'facts facts--large' },
+        p.highlights.map((x) =>
+          h(
+            'li',
+            { class: 'fact' },
+            x.value && dataText('span', x.value, { class: 'fact__value' }),
+            x.label && dataText('span', x.label, { class: 'fact__label' }),
           ),
         ),
       ),
-    );
-  }
-
-  if (p.description.length > 0) {
-    parts.push(
-      block(
-        'about',
-        'About',
-        't-heading',
-        h(
-          'div',
-          { class: 'pp-about t-reading' },
-          p.description.map((paragraph) => dataText('p', paragraph, { class: 't-body' })),
-        ),
-      ),
-    );
-  }
-
-  return parts;
+    )
+  );
 }
 
 /** Links grouped by what they lead to: website, documentation, download and so on. */
@@ -179,51 +182,54 @@ function externalLink(element: HTMLElement): HTMLElement {
   return element;
 }
 
+/**
+ * The parent and the children, by their marks and names. A parent the data names but the
+ * list does not have (or the project itself) is shown as the text the data gives.
+ */
 function related(site: Site, p: Project, parent: Project | null): HTMLElement | false {
   const children = getChildren(site, p);
-  if (!parent && children.length === 0) return false;
-  const group = (caption: string, projects: Project[]) =>
-    h(
-      'div',
-      { class: 'pp-related__group' },
-      h('h3', { class: 't-label t-quiet' }, caption),
-      h('ul', { class: 'pp-related' }, projects.map((x) => h('li', {}, projectRow(x)))),
-    );
+  if (!parent && !p.parentText && children.length === 0) return false;
+  const group = (caption: string, body: HTMLElement) =>
+    h('div', { class: 'pp-related__group' }, h('h3', { class: 't-label t-quiet' }, caption), body);
+  const rows = (projects: Project[]) => h('ul', { class: 'pp-related' }, projects.map((x) => h('li', {}, projectRow(x))));
   return block(
     'related',
     'Related projects',
     't-subheading',
-    parent && group('Part of', [parent]),
-    children.length > 0 && group('Includes', children),
+    parent && group('Part of', rows([parent])),
+    !parent && p.parentText ? group('Part of', dataText('p', p.parentText, { class: 't-body t-strong pp-related__text' })) : false,
+    children.length > 0 && group('Includes', rows(children)),
   );
 }
 
-function details(site: Site, p: Project, remote: HTMLElement | null): HTMLElement | false {
-  const rows: [string, Node][] = [];
-  if (p.category) rows.push(['Category', dataText('span', p.category)]);
-  if (p.license) rows.push(['License', dataText('span', p.license)]);
+function details(site: Site, p: Project, picture: HTMLElement | null): HTMLElement | false {
+  const rows: HTMLElement[] = [];
+  const row = (term: string, value: Node) =>
+    h('div', { class: 'pp-list__item' }, h('dt', { class: 't-label t-quiet' }, term), h('dd', { class: 't-body' }, value));
+  if (p.category) rows.push(row('Category', dataText('span', p.category)));
+  if (p.license) rows.push(row('License', dataText('span', p.license)));
   if (p.tags.length > 0) {
-    rows.push(['Tags', h('ul', { class: 'cluster' }, p.tags.map((tag) => h('li', {}, dataText('span', tag, { class: 'tag' }))))]);
+    rows.push(row('Tags', h('ul', { class: 'cluster' }, p.tags.map((tag) => h('li', {}, dataText('span', tag, { class: 'tag' }))))));
   }
   if (p.featured) {
-    rows.push(['Featured', h('span', {}, 'One of the main projects of ', dataText('span', site.company.name))]);
+    rows.push(row('Featured', h('span', {}, 'One of the main projects of ', dataText('span', site.company.name))));
   }
-  if (remote) rows.push(['Picture', remote]);
-  return (
-    rows.length > 0 &&
-    block(
-      'details',
-      'Details',
-      't-subheading',
-      h(
-        'dl',
-        { class: 'pp-list' },
-        rows.map(([term, value]) =>
-          h('div', { class: 'pp-list__item' }, h('dt', { class: 't-label t-quiet' }, term), h('dd', { class: 't-body' }, value)),
-        ),
-      ),
-    )
-  );
+  let pictureRow: HTMLElement | null = null;
+  if (picture) {
+    pictureRow = row('Picture', picture);
+    // A local file is listed only if it fails to load; until then the row waits hidden.
+    pictureRow.hidden = picture.hidden;
+    rows.push(pictureRow);
+  }
+  if (rows.length === 0) return false;
+  const section = block('details', 'Details', 't-subheading', h('dl', { class: 'pp-list' }, rows));
+  const visible = () => rows.some((r) => !r.hidden);
+  section.hidden = !visible();
+  picture?.addEventListener('picture-detail', () => {
+    if (pictureRow) pictureRow.hidden = false;
+    section.hidden = !visible();
+  });
+  return section;
 }
 
 /** The way on: back to every project, or straight to the next one. */
@@ -238,7 +244,7 @@ function pageEnd(site: Site, p: Project): HTMLElement {
       'div',
       { class: 'pp-end__all' },
       h('p', { class: 't-label t-strong t-quiet' }, 'More from ', dataText('span', site.company.name)),
-      h('a', { class: 'btn btn--secondary', href: homeHref() }, icon('back'), count > 1 ? `All ${count} projects` : 'All projects'),
+      asReturnLink(h('a', { class: 'btn btn--secondary' }, icon('back'), count > 1 ? `All ${count} projects` : 'All projects')),
     ),
     next &&
       h(
@@ -258,7 +264,7 @@ function nextCard(p: Project): HTMLElement {
     h(
       'div',
       { class: 'card__head' },
-      mark(p, 'm'),
+      projectIcon(p, 'mark--m'),
       h(
         'div',
         { class: 'card__titles' },

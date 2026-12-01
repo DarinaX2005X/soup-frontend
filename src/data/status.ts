@@ -10,14 +10,16 @@ const KNOWN: Record<Exclude<StatusKind, 'other'>, string> = {
 /** Display order: what can be used today comes first, archived last. */
 export const STATUS_ORDER: StatusKind[] = ['released', 'beta', 'in_development', 'other', 'archived'];
 
+/**
+ * The brief names four values: released, beta, in_development, archived. "Any other value is
+ * shown as given", so only those exact words get the site's own wording; "RELEASED" or
+ * "In development" are other values and appear on the page exactly as the data has them.
+ */
 export function toStatus(value: string): Status {
-  // "Released", "in-development" and "In development" still count as known statuses.
-  const key = value.trim().toLowerCase().replace(/[\s-]+/g, '_');
-  if (key in KNOWN) {
-    const kind = key as keyof typeof KNOWN;
+  if (Object.hasOwn(KNOWN, value)) {
+    const kind = value as keyof typeof KNOWN;
     return { kind, raw: value, label: KNOWN[kind], key: kind };
   }
-  // Unknown values are shown exactly as given.
   return { kind: 'other', raw: value, label: value || 'Status not given', key: value };
 }
 
@@ -28,17 +30,26 @@ export interface StatusGroup {
   projects: Project[];
 }
 
-/** Groups projects by status in display order. Each unknown status gets its own group. */
+/**
+ * Groups projects by status in display order. Statuses the site has no word for share one
+ * group, so a list with five odd values does not break into five groups of one; it is named
+ * by the value itself when they all have the same one.
+ */
 export function groupByStatus(projects: Project[]): StatusGroup[] {
   const groups = new Map<string, StatusGroup>();
   for (const project of projects) {
     const { key, kind, label } = project.status;
-    const group = groups.get(key) ?? { key, kind, label, projects: [] };
+    const groupKey = kind === 'other' ? OTHER_GROUP : key;
+    const group = groups.get(groupKey) ?? { key: groupKey, kind, label, projects: [] };
+    if (group.label !== label) group.label = 'Other statuses';
     group.projects.push(project);
-    groups.set(key, group);
+    groups.set(groupKey, group);
   }
   return [...groups.values()].sort(compareGroups);
 }
+
+/** Key of the one group for every status outside the four the brief names. */
+export const OTHER_GROUP = '\u0000other';
 
 export interface StatusCount {
   key: string;

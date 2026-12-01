@@ -6,7 +6,7 @@ import { startPixelField, type PixelField } from './kit';
 import { startRouter, type Route } from './router';
 import { createEmptyGround, createFooter } from './shell/footer';
 import { createHeader } from './shell/header';
-import { changeScreen, createSkipLink, settle, takeArrival, watchNavigation } from './shell/navigation';
+import { changeScreen, settle, takeArrival, watchNavigation, wireSkipLink } from './shell/navigation';
 import { renderHome } from './views/home';
 import { renderLoadError, renderNotFound } from './views/message';
 import { renderProject } from './views/project';
@@ -51,21 +51,31 @@ function describeSite(site: Site): void {
 }
 
 function startSite(site: Site): void {
-  const header = createHeader(site.company);
-  document.body.prepend(createSkipLink(app), header.element);
+  const { company } = site;
+  const contact = company.email || company.links.length > 0;
+  const header = createHeader(company, {
+    projects: site.projects.length > 0,
+    contact: contact ? { id: 'contact', label: 'Contact' } : company.about.length > 0 ? { id: 'about', label: 'About' } : null,
+  });
   app.after(createFooter(site));
   describeSite(site);
-  startField(site.company.name);
+  startField(company.name);
   watchNavigation();
 
   let shownProject: string | null = null;
   let firstRender = true;
+  // Every route change gets a number. A change that is drawn later than a newer one (inside
+  // a screen change that was still waiting for its turn) draws nothing.
+  let latest = 0;
   startRouter((route) => {
     const view = renderRoute(site, route);
     const projectId = route.name === 'project' && findProject(site, route.id) ? route.id : null;
+    const mine = ++latest;
     const draw = () => {
-      show(view, site.company.name);
+      if (mine !== latest) return false;
+      show(view, company.name);
       header.setHome(route.name === 'home');
+      return true;
     };
 
     if (firstRender) {
@@ -74,7 +84,7 @@ function startSite(site: Site): void {
     } else {
       const arrival = takeArrival();
       changeScreen(() => {
-        draw();
+        if (!draw()) return;
         settle(arrival, app);
         field?.redraw();
       }, shownProject, projectId);
@@ -86,14 +96,12 @@ function startSite(site: Site): void {
 }
 
 function showLoadError(error: LoadError): void {
-  const header = createHeader(null);
+  createHeader(null);
   const ground = createEmptyGround();
-  document.body.prepend(header.element);
   app.after(ground);
   const view = renderLoadError(error, async () => {
     const again = await loadSite();
     if (!again.ok) return again.error;
-    header.element.remove();
     ground.remove();
     startSite(again.site);
     settle({ kind: 'forward' }, app); // the button that had focus is gone; start at the heading
@@ -105,6 +113,8 @@ function showLoadError(error: LoadError): void {
 }
 
 async function main(): Promise<void> {
+  const skip = document.querySelector<HTMLAnchorElement>('.skip-link');
+  if (skip) wireSkipLink(skip, app);
   const result = await loadSite();
   if (result.ok) startSite(result.site);
   else showLoadError(result.error);

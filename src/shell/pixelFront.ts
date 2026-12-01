@@ -60,16 +60,27 @@ export interface FrontOptions {
   duration: number;
 }
 
-export interface Front {
-  /** Stops moving the front and ends the transition at once. */
-  cancel(): void;
+// The change running now, if any. Only one runs at a time: a view transition started over an
+// unfinished one can take the whole tab down in Chromium, so a new change while one runs is
+// drawn at once instead (see navigation.ts and theme.ts).
+let active: { transition: ViewTransition; cancel(): void } | null = null;
+
+/** True while a change is on screen, from its start until its transition has finished. */
+export function frontRunning(): boolean {
+  return active !== null;
+}
+
+/** Ends the running change at once, if there is one. */
+export function cancelFront(): void {
+  active?.cancel();
 }
 
 /**
  * Starts a view transition for `update` and grows the new page over the old one from a point.
- * `kind` goes on <html> as data-transition while it runs.
+ * `kind` goes on <html> as data-transition while it runs. Call only when frontRunning() is
+ * false.
  */
-export function startFront(kind: string, update: () => void, options: FrontOptions): { transition: ViewTransition; front: Front } {
+export function startFront(kind: string, update: () => void, options: FrontOptions): ViewTransition {
   const root = document.documentElement;
   const w = window.innerWidth;
   const hgt = window.innerHeight;
@@ -84,23 +95,33 @@ export function startFront(kind: string, update: () => void, options: FrontOptio
 
   root.dataset.transition = kind;
   const transition = document.startViewTransition(update);
-  // While the page is still loading the browser can hold the capture back; the change must
-  // not wait for it.
-  const guard = window.setTimeout(() => transition.skipTransition(), 600);
-  transition.updateCallbackDone.finally(() => clearTimeout(guard)).catch(() => {});
-
   let frame = 0;
   let cancelled = false;
-  const front: Front = {
+  const self = {
+    transition,
     cancel() {
       cancelled = true;
       cancelAnimationFrame(frame);
       transition.skipTransition();
     },
   };
+  active = self;
+  transition.finished
+    .catch(() => {})
+    .finally(() => {
+      cancelAnimationFrame(frame);
+      if (active !== self) return;
+      active = null;
+      delete root.dataset.transition;
+    });
+  // While the page is still loading the browser can hold the capture back; the change must
+  // not wait for it.
+  const guard = window.setTimeout(() => transition.skipTransition(), 600);
+  transition.updateCallbackDone.finally(() => clearTimeout(guard)).catch(() => {});
 
   transition.ready
     .then(() => {
+      if (cancelled) return;
       // One animation on the new snapshot carries the clip, so each frame touches only that
       // pseudo-element's style, not the page's.
       const clip = (path: string) => [{ clipPath: `path('${path}')` }, { clipPath: `path('${path}')` }];
@@ -124,8 +145,8 @@ export function startFront(kind: string, update: () => void, options: FrontOptio
       frame = requestAnimationFrame(step);
     })
     .catch(() => {
-      // Skipped (another transition started, or the guard fired): the update has run anyway.
+      // Skipped (the guard fired, or the change was ended): the update has run anyway.
     });
 
-  return { transition, front };
+  return transition;
 }

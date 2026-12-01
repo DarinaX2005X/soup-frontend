@@ -56,50 +56,104 @@
   outline: none;
 }
 
-/* The way into the list: what it is and in which order it goes, then search and filters. */
 .home-list__intro {
   display: flex;
   align-self: flex-start;
   max-width: 100%;
   flex-direction: column;
-  gap: var(--s-2);
   margin-block: var(--s-6) var(--space-heading);
 }
 
 .home-tools {
   display: flex;
   flex-direction: column;
-  gap: var(--s-4);
+  gap: var(--s-3);
 }
+/* The search takes the line; the Filters button stands at its end. */
 .home-tools__fields {
-  display: grid;
-  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  display: flex;
   gap: var(--gap-inline);
 }
 .home-tools__search {
-  grid-column: 1 / -1;
+  flex: 1;
+  min-width: 0;
 }
-.home-select {
-  grid-column: span 2;
-  position: relative;
+@media (min-width: 1024px) {
+  .home-tools__fields {
+    max-width: calc(8 * (100% + var(--gap-grid)) / 12 - var(--gap-grid));
+  }
 }
-.home-select select {
-  appearance: none;
-  padding-inline: var(--s-3) var(--s-6);
-  cursor: pointer;
-  text-overflow: ellipsis;
+/* The Filters button is a chip at the height of the field. */
+.home-more {
+  flex: none;
+  min-height: var(--field-h);
 }
-.home-select option {
-  background: var(--surface);
-  color: var(--ink);
+.home-more .chip__count:empty {
+  display: none;
 }
-.home-select__arrow {
-  position: absolute;
-  inset-inline-end: var(--s-3);
-  top: 50%;
-  color: var(--ink-2);
-  transform: translateY(-50%) rotate(-90deg);
-  pointer-events: none;
+.home-more.is-set,
+.home-more[aria-expanded='true'] {
+  --edge: var(--ink);
+}
+
+/* Readiness chips in one line. On a phone the line runs from edge to edge of the screen and
+   scrolls sideways; from 640 px the chips wrap if they ever need to. */
+.home-tools__chips {
+  margin-inline: calc(-1 * var(--page-x));
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.home-tools__chips::-webkit-scrollbar {
+  display: none;
+}
+.home-tools__row {
+  display: flex;
+  gap: var(--gap-inline);
+  width: max-content;
+  /* Room for the focus ring, which stands outside the chip. */
+  padding: var(--s-1) var(--page-x);
+}
+.home-tools__row .chip {
+  flex: none;
+  max-width: none;
+  white-space: nowrap;
+}
+@media (min-width: 640px) {
+  .home-tools__chips {
+    margin-inline: 0;
+    overflow: visible;
+  }
+  .home-tools__row {
+    flex-wrap: wrap;
+    width: auto;
+    padding: 0;
+  }
+  .home-tools__row .chip {
+    white-space: normal;
+  }
+}
+
+/* Category and tag: chips on a panel under the controls, opened by the Filters button. */
+.home-panel {
+  --n: var(--notch-l);
+  --b: var(--border);
+  --fill: var(--surface);
+  --edge: var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+  padding: var(--pad-card);
+}
+.home-panel__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home-panel:not([hidden]) {
+    animation: menu-open var(--t-move) var(--ease-out);
+  }
 }
 
 .home-showing-line {
@@ -117,20 +171,6 @@
 }
 .home-clear {
   padding-inline: var(--s-3);
-}
-
-@media (min-width: 640px) {
-  .home-select {
-    grid-column: span 4;
-  }
-}
-@media (min-width: 1024px) {
-  .home-tools__search {
-    grid-column: span 6;
-  }
-  .home-select {
-    grid-column: span 3;
-  }
 }
 
 /* ---------- Groups and cards ---------- */
@@ -175,6 +215,12 @@
   }
 }
 
+/* One card size everywhere: the whole width on a phone, half of it on a tablet, a third on
+   a desktop, whatever the number of projects in the group. A card is as tall as its own
+   text: a short card does not stretch to the height of its neighbour. */
+.home-cards {
+  align-items: start;
+}
 .home-cards > li {
   grid-column: 1 / -1;
   display: flex;
@@ -183,68 +229,42 @@
 .home-cards > li > .card {
   flex: 1;
 }
-/* Spans are chosen in list.ts so that every row is full: data-tablet of 8 columns,
-   data-desk of 12. */
 @media (min-width: 640px) {
   .home-cards > li {
     grid-column: span 4;
   }
-  .home-cards > li[data-tablet='8'] {
-    grid-column: 1 / -1;
-  }
 }
+
+/* Desktop: the readiness stands in the first third and stays in view while its cards pass;
+   the cards fill the other two thirds, two to a row, at the same width as everywhere. */
 @media (min-width: 1024px) {
-  .home-cards > li[data-desk='3'] {
-    grid-column: span 3;
+  .home-group {
+    display: grid;
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+    column-gap: var(--gap-grid);
+    align-items: start;
   }
-  .home-cards > li[data-desk='4'] {
-    grid-column: span 4;
+  .home-group__head {
+    grid-column: 1 / span 4;
+    position: sticky;
+    top: var(--s-5);
+    align-items: flex-start;
+    margin-bottom: 0;
+    padding-inline-end: var(--s-5);
   }
-  .home-cards > li[data-desk='6'] {
-    grid-column: span 6;
+  .home-cards {
+    grid-column: 5 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .home-cards > li[data-desk='12'] {
-    grid-column: 1 / -1;
+  .home-cards > li {
+    grid-column: auto;
   }
 }
 
-.home-card__body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-4);
-  flex: 1;
-  min-width: 0;
-}
-.card--featured .home-card__body {
-  gap: var(--s-5);
-}
-.home-card__part {
-  margin: 0;
-}
 .home-card__part .link {
   font-weight: var(--w-strong);
   color: var(--ink);
 }
-
-/* Only text far longer than a card should hold is cut; the full text is one click away
-   on the project page. */
-.home-card__name,
-.home-card__summary,
-.home-card__audience {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.home-card__name {
-  -webkit-line-clamp: 4;
-}
-.home-card__summary {
-  -webkit-line-clamp: 12;
-}
-.home-card__audience {
-  -webkit-line-clamp: 4;
-}
-
 .home-card__category {
   display: inline-flex;
   align-items: center;
@@ -252,30 +272,6 @@
   color: var(--ink-2);
 }
 
-/* A card with a whole row: the project on the left, what it does on the right. */
-@media (min-width: 1024px) {
-  .home-card--wide {
-    display: grid;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-    grid-template-rows: auto auto 1fr;
-    gap: var(--s-5) var(--s-7);
-  }
-  .home-card--wide .home-card__body {
-    display: contents;
-  }
-  .home-card--wide .card__head,
-  .home-card--wide .home-card__audience,
-  .home-card--wide .card__foot {
-    grid-column: 1;
-  }
-  .home-card--wide .card__foot {
-    align-self: end;
-  }
-  .home-card--wide .home-card__summary {
-    grid-column: 2;
-    grid-row: 1 / span 3;
-  }
-}
 .home-empty__mark {
   color: var(--edge-strong);
 }

@@ -2,6 +2,11 @@
 // Filters start empty, so nothing is hidden until the visitor asks. Their state lives in
 // the address (#/?q=…&status=…), kept with replaceState so typing never loses focus and
 // the back button returns to the same filtered list.
+//
+// Above the list: the search field and a "Filters" button beside it, then the readiness
+// chips in one line (on a phone the line scrolls sideways instead of taking half the
+// screen). Category and tag are chosen in a panel that the button opens, as chips like the
+// readiness ones, so the controls look and work the same everywhere.
 import {
   filterOptions,
   filterProjects,
@@ -11,13 +16,14 @@ import {
   type Project,
   type ProjectFilter,
   type Site,
+  type StatusGroup,
 } from '../../data';
 import { dataText, h } from '../../dom';
 import { emptyMarkSVG, pixelIcon, statePictureSVG } from '../../kit';
 import { homeHref, parseHash } from '../../router';
 import { projectCard } from './card';
 import { groupHead } from './groupHead';
-import { desktopSpans, kitNode, projectCount } from './parts';
+import { kitNode, projectCount } from './parts';
 
 type Filter = Required<ProjectFilter>;
 const NO_FILTER: Filter = { query: '', status: '', category: '', tag: '' };
@@ -58,32 +64,67 @@ export function renderProjectList(site: Site): ProjectList {
     kitNode(pixelIcon('close')),
   );
 
-  const statusChips = options.statuses.map((o) => chip(o.label, o.count, o.value));
-  const allChip = chip('All', projects.length, '');
-  const categorySelect = select('Category', 'Any category', options.categories);
-  const tagSelect = select('Tag', 'Any tag', options.tags);
-
-  function chip(label: string, count: number, value: string): HTMLButtonElement {
+  // Every choice is a chip: pressing the chosen one again lets go of it.
+  const chip = (label: string, count: number, onPress: () => void, value: string) => {
     const button = h(
       'button',
       { class: 'chip', type: 'button', 'aria-pressed': 'false', 'data-value': value },
       dataText('span', label),
       h('span', { class: 'chip__count' }, String(count)),
     );
-    button.addEventListener('click', () => {
-      // Pressing the chosen status again shows every status.
-      set({ status: filter.status === value ? '' : value });
-    });
+    button.addEventListener('click', onPress);
     return button;
-  }
+  };
+  const statusChips = [{ value: '', label: 'All', count: projects.length }, ...options.statuses].map((o) =>
+    chip(o.label, o.count, () => set({ status: filter.status === o.value ? '' : o.value }), o.value),
+  );
+  const facets = (['category', 'tag'] as const)
+    .map((name) => ({
+      name,
+      title: name === 'category' ? 'Category' : 'Tag',
+      chips: (name === 'category' ? options.categories : options.tags).map((o) =>
+        chip(o.label, o.count, () => set(name === 'category' ? { category: filter.category === o.value ? '' : o.value } : { tag: filter.tag === o.value ? '' : o.value }), o.value),
+      ),
+    }))
+    // A choice between fewer than two values filters nothing.
+    .filter((facet) => facet.chips.length > 1);
+
+  const panel = h(
+    'div',
+    { class: 'px home-panel', id: 'home-filters', hidden: true },
+    facets.map((facet) =>
+      h(
+        'div',
+        { class: 'home-panel__group', role: 'group', 'aria-labelledby': `home-facet-${facet.name}` },
+        h('h3', { class: 't-label t-strong t-quiet', id: `home-facet-${facet.name}` }, facet.title),
+        h('div', { class: 'cluster' }, facet.chips),
+      ),
+    ),
+  );
+  const moreCount = h('span', { class: 'chip__count' });
+  const more = h(
+    'button',
+    { class: 'chip home-more', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'home-filters' },
+    kitNode(pixelIcon('filter')),
+    h('span', {}, 'Filters'),
+    moreCount,
+  );
+  const openPanel = (open: boolean) => {
+    panel.hidden = !open;
+    more.setAttribute('aria-expanded', String(open));
+  };
+  more.addEventListener('click', () => openPanel(Boolean(panel.hidden)));
+  panel.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    openPanel(false);
+    more.focus();
+  });
 
   search.addEventListener('input', () => set({ query: search.value }));
   clearSearch.addEventListener('click', () => {
     set({ query: '' });
     search.focus();
   });
-  categorySelect?.select.addEventListener('change', () => set({ category: categorySelect.select.value }));
-  tagSelect?.select.addEventListener('change', () => set({ tag: tagSelect.select.value }));
   clearAll.addEventListener('click', () => {
     set({ ...NO_FILTER });
     search.focus();
@@ -104,11 +145,15 @@ export function renderProjectList(site: Site): ProjectList {
             search,
             clearSearch,
           ),
-          categorySelect?.field,
-          tagSelect?.field,
+          facets.length > 0 && more,
         ),
         options.statuses.length > 1 &&
-          h('div', { class: 'cluster home-tools__chips', role: 'group', 'aria-label': 'Filter by readiness' }, allChip, statusChips),
+          h(
+            'div',
+            { class: 'home-tools__chips' },
+            h('div', { class: 'home-tools__row', role: 'group', 'aria-label': 'Filter by readiness' }, statusChips),
+          ),
+        facets.length > 0 && panel,
       )
     : null;
 
@@ -123,17 +168,19 @@ export function renderProjectList(site: Site): ProjectList {
   function update(): void {
     search.value = filter.query;
     clearSearch.hidden = filter.query === '';
-    for (const button of [allChip, ...statusChips]) {
-      button.setAttribute('aria-pressed', String(button.dataset.value === filter.status));
+    for (const button of statusChips) button.setAttribute('aria-pressed', String(button.dataset.value === filter.status));
+    for (const facet of facets) {
+      for (const button of facet.chips) button.setAttribute('aria-pressed', String(button.dataset.value === filter[facet.name]));
     }
-    if (categorySelect) categorySelect.select.value = filter.category;
-    if (tagSelect) tagSelect.select.value = filter.tag;
+    const chosen = Number(Boolean(filter.category)) + Number(Boolean(filter.tag));
+    moreCount.textContent = chosen ? String(chosen) : '';
+    more.classList.toggle('is-set', chosen > 0);
 
     const shown = filterProjects(projects, filter);
     const filtered = isFiltered(filter);
     // Unfiltered, the pressed "All" chip already says that everything is shown; the line
-    // speaks only when a filter hides something.
-    showing.textContent = filtered ? `Showing ${shown.length} of ${projectCount(projects.length)}` : '';
+    // speaks only when a filter hides something, and names what is chosen.
+    showing.textContent = filtered ? `Showing ${shown.length} of ${projectCount(projects.length)}. ${describe(filter, options)}`.trim() : '';
     showingLine.classList.toggle('is-idle', !filtered);
     clearAll.hidden = !filtered;
 
@@ -148,7 +195,7 @@ export function renderProjectList(site: Site): ProjectList {
       results.replaceChildren(
         emptyState(
           filter.query ? `Nothing matches “${filter.query}”` : 'No projects match these filters',
-          `${describe(filter, options)}Try another word, or clear the filters to see all ${projectCount(projects.length)}.`,
+          `Try another word, or clear the filters to see all ${projectCount(projects.length)}.`,
           action,
         ),
       );
@@ -157,9 +204,10 @@ export function renderProjectList(site: Site): ProjectList {
     }
   }
 
+  // A category or tag chosen in an earlier visit shows where it was chosen.
+  if (filter.category || filter.tag) openPanel(true);
   update();
 
-  const groups = groupByStatus(projects).length;
   const section = h(
     'section',
     { class: 'home-list container', id: 'projects', tabindex: '-1', 'aria-labelledby': 'projects-title' },
@@ -168,7 +216,6 @@ export function renderProjectList(site: Site): ProjectList {
       // The field clears around the heading, which stands where the first screen's light ends.
       { class: 'home-list__intro', 'data-field': 'calm' },
       h('h2', { class: 't-heading', id: 'projects-title' }, projects.length === 1 ? 'The project' : 'All projects'),
-      groups > 1 && h('p', { class: 't-lead t-quiet t-reading' }, 'Grouped by how ready they are to use, the most ready first.'),
     ),
     tools,
     showTools && showingLine,
@@ -177,11 +224,7 @@ export function renderProjectList(site: Site): ProjectList {
   return { section };
 }
 
-function groupSection(
-  group: ReturnType<typeof groupByStatus>[number],
-  index: number,
-  byId: Map<string, Project>,
-): HTMLElement {
+function groupSection(group: StatusGroup, index: number, byId: Map<string, Project>): HTMLElement {
   const id = `home-group-${index}`;
   return h(
     'section',
@@ -191,25 +234,12 @@ function groupSection(
   );
 }
 
-/**
- * Featured projects first, then the others with each child right after its parent.
- * Every row is filled whatever the count: featured cards go two to a row, the others three
- * (two on tablets), and the last ones widen to close the row. A card that has a whole row
- * to itself shows the project on the left and what it does on the right.
- */
+/** Featured projects first, then the others with each child right after its parent. */
 function cardItems(projects: Project[], byId: Map<string, Project>): HTMLElement[] {
   const featured = projects.filter((p) => p.featured);
   const rest = nestChildren(projects.filter((p) => !p.featured));
   const parentOf = (p: Project) => (p.parentId ? byId.get(p.parentId) ?? null : null);
-  const item = (p: Project, desk: number, tablet: number) =>
-    h('li', { 'data-desk': String(desk), 'data-tablet': String(tablet) }, projectCard(p, parentOf(p), desk === 12));
-
-  const featuredDesk = featured.map((_, i) => (featured.length % 2 === 1 && i === featured.length - 1 ? 12 : 6));
-  const restDesk = desktopSpans(rest.length);
-  return [
-    ...featured.map((p, i) => item(p, featuredDesk[i], 8)),
-    ...rest.map((p, i) => item(p, restDesk[i], rest.length % 2 === 1 && i === rest.length - 1 ? 8 : 4)),
-  ];
+  return [...featured, ...rest].map((p) => h('li', {}, projectCard(p, parentOf(p))));
 }
 
 /** An empty list. A search or filter that found nothing shows the lens over nothing. */
@@ -222,19 +252,6 @@ function emptyState(title: string, text: string, action?: HTMLElement): HTMLElem
     h('p', { class: 'empty__text' }, text),
     action,
   );
-}
-
-/** A native select dressed as the kit's field, with a pixel arrow. Null when there is nothing to choose. */
-function select(name: string, anyLabel: string, options: FilterOption[]) {
-  if (options.length < 2) return null;
-  const element = h(
-    'select',
-    { class: 'field__input', 'aria-label': name },
-    h('option', { value: '' }, anyLabel),
-    options.map((o) => h('option', { value: o.value, dir: 'auto' }, `${o.label} (${o.count})`)),
-  );
-  const field = h('label', { class: 'field home-select' }, element, kitNode(pixelIcon('back', 'icon home-select__arrow')));
-  return { field, select: element };
 }
 
 /** Reads the filters from the address, dropping values that no project has. */
@@ -263,7 +280,7 @@ function isFiltered(filter: Filter): boolean {
   return Boolean(filter.query.trim() || filter.status || filter.category || filter.tag);
 }
 
-/** "Filters: In beta, Robotics, tag Maps. " for the empty state, so the visitor sees why. */
+/** "In beta, Robotics, tag Maps." for the line above the list, so the visitor sees why. */
 function describe(filter: Filter, options: ReturnType<typeof filterOptions>): string {
   const label = (list: FilterOption[], value: string) => list.find((o) => o.value === value)?.label ?? value;
   const parts = [
@@ -271,5 +288,5 @@ function describe(filter: Filter, options: ReturnType<typeof filterOptions>): st
     filter.category && label(options.categories, filter.category),
     filter.tag && `tag ${filter.tag}`,
   ].filter(Boolean);
-  return parts.length ? `Filters: ${parts.join(', ')}. ` : '';
+  return parts.length ? `${parts.join(', ')}.` : '';
 }

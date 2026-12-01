@@ -272,15 +272,15 @@
   opacity: 0.7;
 }
 
-/* A project image in the same tile shape. Use the same size classes. */
+/* A project image in the same tile as a mark: the same size and the same stepped corners,
+   the picture whole inside it, with no plate of its own behind it. */
 .mark-img {
   --mark-size: 72px;
   --u: calc(var(--mark-size) / 9);
   width: var(--mark-size);
   height: var(--mark-size);
   flex: none;
-  object-fit: cover;
-  background: var(--sunk);
+  object-fit: contain;
   clip-path: polygon(
     var(--u) 0,
     calc(100% - var(--u)) 0,
@@ -415,24 +415,16 @@
   margin-top: auto;
 }
 
-/* Featured: bigger mark, name and summary; the card itself is the same object. */
+/* Featured: the same card, raised off the page. Its edge takes the accent and it throws the
+   hard pixel shadow of the site's pixel things (light from above left), so it reads as the
+   one to look at first. The shadow follows the stepped outline (drop-shadow, not box-shadow). */
 .card--featured {
-  gap: var(--s-5);
+  --b: 2px;
+  --edge: var(--accent);
+  filter: drop-shadow(var(--s-1) var(--s-1) 0 var(--accent-shadow));
 }
-.card--featured .card__name {
-  font-size: var(--heading-size);
-  line-height: var(--heading-lh);
-  letter-spacing: var(--heading-track);
-  font-variation-settings: 'SHRP' 60;
-}
-.card--featured .card__summary {
-  font-size: var(--lead-size);
-  line-height: var(--lead-lh);
-}
-@media (min-width: 640px) {
-  .card--featured {
-    padding: var(--s-6);
-  }
+.card--featured:hover {
+  --edge: var(--accent-hover);
 }
 
 /* ---------- Tags ---------- */
@@ -646,6 +638,8 @@
   line-height: var(--code-lh);
   user-select: none;
 }
+/* A command is never broken inside a word: it stays on one line and scrolls sideways
+   inside the block when it is longer than the block. */
 .install__cmd {
   flex: 1;
   min-width: 0;
@@ -653,9 +647,16 @@
   font-family: var(--font-mono);
   font-size: var(--code-size);
   line-height: var(--code-lh);
-  overflow-wrap: anywhere;
+  white-space: pre;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge-strong) transparent;
   direction: ltr;
   text-align: left;
+}
+.install__cmd:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
 }
 .install .btn {
   --fill: var(--surface);

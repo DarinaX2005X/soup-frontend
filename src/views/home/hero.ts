@@ -1,5 +1,7 @@
-// First screen: the company itself. Name, what it does in one line, the first thought of
-// its about text and one way on, to the projects. The text is centred; the living pixel
+// First screen: the company itself. Its name, what it does in one line and one way on, to
+// the projects. The tagline says what the company does; when the data has none, the first
+// thought of the about text says it instead. The about text is read in full in the footer,
+// so the first screen does not say the same thing twice. The text is centred; the living pixel
 // field behind the page (src/kit/pixelField.ts) reads the marks on this section: loud light
 // around it, a clear field under the text. The text reads the same without it.
 import type { Site } from '../../data';
@@ -11,9 +13,7 @@ const DISPLAY_NAME_UP_TO = 28;
 
 export function renderHero(site: Site, browse: () => void): HTMLElement {
   const { company, projects } = site;
-  const thought = firstThought(company.about);
-  const lead = company.tagline || thought;
-  const about = company.tagline ? thought : '';
+  const lead = company.tagline || firstThought(company.about);
 
   const action = h(
     'a',
@@ -44,25 +44,45 @@ export function renderHero(site: Site, browse: () => void): HTMLElement {
         { class: 'home-hero__text', 'data-field': 'calm' },
         title,
         lead && dataText('p', lead, { class: 'home-hero__lead t-lead' }),
-        about && dataText('p', about, { class: 'home-hero__about t-body t-quiet' }),
         projects.length > 0 && h('div', { class: 'home-hero__action' }, action),
       ),
     ),
   );
 }
 
+// The assembly reads as a name being built only on a short name in one line. On a long name,
+// or one that wraps, letters of different words flash in different lines at once and it
+// reads as a glitch; such a name simply stands.
+const ASSEMBLE_UP_TO = 24;
+
 /** The name assembles from pixels the first time home is shown in a visit, not on every return. */
 let revealed = false;
 function revealOnce(title: HTMLElement): void {
   if (revealed) return;
   revealed = true;
+  if ([...(title.textContent ?? '')].length > ASSEMBLE_UP_TO) return;
   let tries = 0;
   // The screen is drawn right after it is built, or after a view transition; wait for that.
   const go = () => {
-    if (title.isConnected) void revealText(title, { delay: 120 });
-    else if (++tries < 60) requestAnimationFrame(go);
+    // Not yet on the page, or a screen change still showing: the name assembles once the
+    // new screen stands still, not inside the change.
+    if (!title.isConnected || document.documentElement.dataset.transition) {
+      if (++tries < 120) requestAnimationFrame(go);
+      return;
+    }
+    void document.fonts.ready.then(() => {
+      if (title.isConnected && oneLine(title)) void revealText(title, { delay: 120 });
+    });
   };
   requestAnimationFrame(go);
+}
+
+/** True when the text of the element is laid out in a single line. */
+function oneLine(element: HTMLElement): boolean {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  const lines = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)));
+  return lines.size <= 1;
 }
 
 /**

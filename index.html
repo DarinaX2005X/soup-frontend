@@ -18,6 +18,10 @@
     <script type="module" src="./src/main.ts"></script>
   </head>
   <body>
+    <!-- The skip link and the header bar are here from the first paint, so nothing moves down
+         when the script fills them (src/shell/header.ts). -->
+    <a class="skip-link" href="#app">Skip to content</a>
+    <header class="site-header"><div class="container site-header__bar"></div></header>
     <div id="app">
       <div class="container loading" role="status">
         <span class="status__meter" aria-hidden="true"><i></i><i></i><i></i></span>
