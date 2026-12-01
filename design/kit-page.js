@@ -282,7 +282,7 @@
       ['not-found', 'No such page'],
     ].forEach(([kind, label]) => {
       const f = el('figure');
-      f.append(html(Kit.statePictureSVG(kind, { className: kind === 'released' ? 'pic--l' : '' })), el('figcaption', 't-label t-quiet', label));
+      f.append(html(Kit.statePictureSVG(kind, { className: 'pic--l' })), el('figcaption', 't-label t-quiet', label));
       pics.append(f);
     });
 

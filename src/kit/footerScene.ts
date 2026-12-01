@@ -30,8 +30,8 @@ export function createFooterScene(options: FooterSceneOptions): HTMLElement {
   const scene = document.createElement('div');
   scene.className = 'walk';
   scene.setAttribute('aria-hidden', 'true');
-  // The pixel field keeps clear around the walkers, so they read against a calm sky.
-  scene.dataset.field = 'calm';
+  // The pixel field draws a glow rising from this scene's ground: an evening sky behind the walkers.
+  scene.dataset.field = 'horizon';
 
   const track = document.createElement('div');
   track.className = 'walk__track';

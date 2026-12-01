@@ -40,21 +40,25 @@ export function renderSummary(projects: Project[], showGroup: (key: string) => v
 }
 
 function stateBlock(group: StatusGroup, entering: boolean, showGroup: (key: string) => void): HTMLElement {
-  const meaning = MEANING[group.kind]?.(group.projects.length === 1);
+  const count = group.projects.length;
+  const meaning = MEANING[group.kind]?.(count === 1);
+  // The status leads; the count follows it together with the word it counts, so
+  // "1 project" never reads as step one.
   const button = h(
     'button',
     { class: 'px home-state', type: 'button' },
     h(
       'span',
-      { class: 'home-state__number t-title' },
-      kitNode(pixelNumberSVG(group.projects.length, { className: entering ? 'is-entering' : '' })),
-    ),
-    h(
-      'span',
-      { class: 'home-state__text' },
+      { class: 'home-state__head' },
       createStatusChip(group),
-      meaning && h('span', { class: 'home-state__meaning t-body' }, meaning),
+      h(
+        'span',
+        { class: 'home-state__count t-subheading' },
+        kitNode(pixelNumberSVG(count, { className: entering ? 'is-entering' : '' })),
+        count === 1 ? ' project' : ' projects',
+      ),
     ),
+    meaning && h('span', { class: 'home-state__meaning t-body' }, meaning),
   );
   button.addEventListener('click', () => showGroup(group.key));
   return button;

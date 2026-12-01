@@ -630,13 +630,13 @@ const PICTURES                                         = {
     '......hhhh..',
     '......HHHH..',
     '............',
-    '............',
     '......k..k..',
-    '..ssss......',
-    '..ssss......',
-    '..ddddk..k..',
-    'sssswwwwssss',
-    'sssswwwwssss',
+    '............',
+    '..sssss.....',
+    '..sssss.....',
+    '..dddddk..k.',
+    'ssssswwwwwss',
+    'ssssswwwwwss',
     'dddddddddddd',
   ],
   // A closed archive box.
@@ -747,6 +747,8 @@ function statePictureSVG(kind             , options                 = {})       
 //   between them the field calms down to a faint texture;
 // - "calm" regions (data-field="calm", e.g. the block with the first screen's text): the field
 //   fades out around them, so text always stands on a clear field;
+// - a "horizon" region (data-field="horizon", the footer scene): a glow rising from its
+//   bottom line;
 // - the pointer: it pushes the pixels aside, a clearing under it and a ring of grown squares
 //   in the accent around it; the company sprite hops when the pointer comes near it.
 //
@@ -821,6 +823,7 @@ function startPixelField(host             , options                    = {})    
   let hot = new Uint8Array(0);
   let loud            = [];
   let calm            = [];
+  let horizon            = [];
   let frame = 0;
   let timer = 0;
   let raf = 0;
@@ -840,6 +843,7 @@ function startPixelField(host             , options                    = {})    
     const scope = options.scope ?? document;
     loud = [...scope.querySelectorAll('[data-field="loud"]')];
     calm = [...scope.querySelectorAll('[data-field="calm"]')];
+    horizon = [...scope.querySelectorAll('[data-field="horizon"]')];
   }
 
   function resize()       {
@@ -883,6 +887,7 @@ function startPixelField(host             , options                    = {})    
     const scroll = still ? 0 : window.scrollY / cell;
     const louds = boxesOf(loud, origin);
     const calms = boxesOf(calm, origin);
+    const horizons = boxesOf(horizon, origin);
 
     // Loudness of each row: 1 inside a loud region, fading out above and below it.
     const rowAmp = new Float32Array(rows);
@@ -991,6 +996,19 @@ function startPixelField(host             , options                    = {})    
             if (gx >= 0 && gx < 7 && gy >= 0 && gy < 7 && grid[gy][gx]) v = Math.max(v, 0.9 * sprLoud);
             else if (sx >= 0 && sx < 7 && sy >= 0 && sy < 7 && grid[sy][sx]) v = Math.max(v, 0.45 * sprLoud);
           }
+        }
+
+        // A horizon (the footer scene): a glow of squares rising from its bottom line, highest
+        // in the middle, shimmering slowly, so the walkers stand against an evening sky.
+        for (const b of horizons) {
+          if (x < b.left || x > b.right || y > b.bottom) continue;
+          const up = b.bottom - y;
+          const span = (b.bottom - b.top) * 2.4;
+          if (up > span) continue;
+          const mid = (x - (b.left + b.right) / 2) / ((b.right - b.left) * 0.5);
+          const breathe = 0.9 + 0.1 * Math.sin(t * 0.5);
+          const glow = Math.exp(-up / (span * 0.5)) * Math.exp(-mid * mid) * (0.8 + 0.5 * (n - 0.5)) * breathe;
+          v = Math.max(v, glow * 1.15);
         }
 
         // The pointer pushes the pixels aside: a clearing under it and a ring of grown,
@@ -1310,8 +1328,8 @@ function createFooterScene(options                    )              {
   const scene = document.createElement('div');
   scene.className = 'walk';
   scene.setAttribute('aria-hidden', 'true');
-  // The pixel field keeps clear around the walkers, so they read against a calm sky.
-  scene.dataset.field = 'calm';
+  // The pixel field draws a glow rising from this scene's ground: an evening sky behind the walkers.
+  scene.dataset.field = 'horizon';
 
   const track = document.createElement('div');
   track.className = 'walk__track';
