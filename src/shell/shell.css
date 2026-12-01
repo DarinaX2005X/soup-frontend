@@ -1,0 +1,360 @@
+/*
+  The shell around every screen: header, footer, the message screens, loading, and the
+  transitions between screens. Layout only; every value comes from src/styles/tokens.css
+  and every component from src/styles/components.css.
+*/
+
+/* A heading that receives focus after navigation is a reading position, not a control:
+   it gets no ring. Every control keeps the kit's ring. */
+h1[tabindex='-1']:focus-visible {
+  outline: none;
+}
+
+/* While the theme swaps, nothing fades through in-between colours. */
+:root[data-switching='theme'] *,
+:root[data-switching='theme'] *::before,
+:root[data-switching='theme'] *::after {
+  transition: none !important;
+}
+
+/* The footer stands at the bottom of the window even when a screen is short. */
+body {
+  display: flex;
+  flex-direction: column;
+}
+#app {
+  flex: 1 0 auto;
+}
+
+/* ---------- Header ---------- */
+
+.site-header__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-stack);
+  padding-block: var(--s-4);
+}
+
+.site-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-width: 0;
+  min-height: var(--control-h);
+  color: inherit;
+  text-decoration: none;
+}
+/* Body strong on a phone, so a long company name takes two lines, not four; the subheading
+   role from 640 px. */
+.site-brand__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--body-size);
+  line-height: var(--subheading-lh);
+  font-weight: var(--w-strong);
+  transition: color var(--t-hover) var(--ease-out);
+}
+@media (min-width: 640px) {
+  .site-brand__name {
+    font-size: var(--subheading-size);
+    letter-spacing: var(--subheading-track);
+  }
+}
+.site-brand:hover .site-brand__name {
+  color: var(--accent-ink);
+}
+.site-brand:active {
+  transform: translateY(1px);
+}
+
+/* The theme switch stays at the end of the bar however long the company name is. */
+.site-header__theme {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+/* ---------- Footer ---------- */
+
+.site-footer {
+  margin-top: var(--space-section);
+  /* The row of marks runs off the right edge of the screen instead of widening the page. */
+  overflow-x: clip;
+}
+
+/* The company's family of marks, standing on the footer's ground, bottoms on one line. */
+.site-footer__parade {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--gap-inline);
+  width: max-content;
+}
+.site-footer__parade .mark-host {
+  display: block;
+  flex: none;
+}
+.site-footer__parade--empty {
+  color: var(--edge-strong);
+}
+
+.site-footer__ground {
+  background: var(--sunk);
+  padding-block: var(--s-7) var(--s-8);
+}
+
+.site-footer__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-7) var(--gap-grid);
+}
+
+.site-footer__about {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-stack);
+  min-width: 0;
+}
+.site-footer__company {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  min-width: 0;
+  margin-bottom: var(--s-2);
+}
+
+.site-footer__contact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-6);
+  min-width: 0;
+}
+.site-footer__groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-6) var(--gap-grid);
+}
+.site-footer__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  min-width: 0;
+}
+
+/* Each link owns its whole row, so the target is at least the height of a button. */
+.site-footer__item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: var(--control-h);
+  min-width: 0;
+}
+.site-footer__item a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+@media (min-width: 640px) {
+  .site-footer__groups {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .site-footer__grid {
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  }
+  .site-footer__about {
+    grid-column: 1 / span 7;
+  }
+  .site-footer__contact {
+    grid-column: 9 / -1;
+  }
+  .site-footer__groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* With nothing to its right, the about text keeps its reading width. */
+  .site-footer__about:only-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The greeting when the footer comes into view: each sprite hops one step and changes
+     frame twice, in a wave from the company's own mark to the right. */
+  .site-footer__parade.is-awake .mark-host {
+    --wave: calc(var(--i) * var(--sprite-frame) / 4);
+    animation: parade-hop calc(2 * var(--sprite-frame)) steps(1) var(--wave) 2;
+  }
+  .site-footer__parade.is-awake .mark__f1 {
+    animation: sprite-a calc(2 * var(--sprite-frame)) steps(1) var(--wave) 2;
+  }
+  .site-footer__parade.is-awake .mark__f2 {
+    animation: sprite-b calc(2 * var(--sprite-frame)) steps(1) var(--wave) 2;
+  }
+}
+@keyframes parade-hop {
+  0% {
+    transform: translateY(calc(-1 * var(--s-1)));
+  }
+  50% {
+    transform: none;
+  }
+}
+
+/* ---------- Message screens: not found, did not load ---------- */
+
+.message {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  align-content: start;
+  gap: var(--s-6);
+  padding-block: var(--s-7) var(--s-8);
+}
+.message__mark {
+  color: var(--edge-strong);
+}
+.message__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  min-width: 0;
+}
+.message__actions {
+  margin-top: var(--s-2);
+}
+.message__more {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  margin-top: var(--s-6);
+}
+.message__list {
+  display: flex;
+  flex-direction: column;
+}
+.message__item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: var(--control-h);
+  min-width: 0;
+}
+.message__item a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.message__status:empty {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  /* The empty tile stands beside the words, where a project's mark would be. */
+  .message {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--s-7);
+    padding-block: var(--s-8) var(--s-9);
+  }
+}
+
+/* ---------- Loading: shown only if the data takes a moment ---------- */
+
+.loading {
+  --pip-on: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding-block: var(--s-8);
+  color: var(--ink-2);
+  animation: loading-show 1ms calc(2 * var(--sprite-frame)) both;
+}
+.loading .status__meter i {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--pip-on);
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* The pips fill one by one and start again, in the same steps as the sprites. */
+  .loading .status__meter i {
+    animation: loading-pip calc(4 * var(--sprite-frame)) steps(1) infinite;
+  }
+  .loading .status__meter i:nth-child(2) {
+    animation-name: loading-pip-2;
+  }
+  .loading .status__meter i:nth-child(3) {
+    animation-name: loading-pip-3;
+  }
+}
+@keyframes loading-show {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes loading-pip {
+  25% {
+    background: var(--pip-on);
+  }
+}
+@keyframes loading-pip-2 {
+  50% {
+    background: var(--pip-on);
+  }
+}
+@keyframes loading-pip-3 {
+  75% {
+    background: var(--pip-on);
+  }
+}
+
+/* ---------- Transitions between screens and themes (src/shell/navigation.ts, theme.ts) ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The header does not take part in the page change: it simply stays. */
+  :root[data-transition='page'] .site-header {
+    view-transition-name: site-header;
+  }
+  :root[data-transition='page']::view-transition-old(root) {
+    animation: screen-leave var(--t-press) var(--ease-out) both;
+  }
+  :root[data-transition='page']::view-transition-new(root) {
+    animation: screen-arrive var(--t-move) var(--ease-out) both;
+  }
+  /* A project's mark travels between its card and its page, scaled as pixels, not blurred. */
+  ::view-transition-group(project-mark) {
+    animation-duration: var(--t-move);
+    animation-timing-function: var(--ease-out);
+  }
+  ::view-transition-old(project-mark),
+  ::view-transition-new(project-mark) {
+    image-rendering: pixelated;
+  }
+
+  /* The new theme is revealed from the switch's corner in pixel steps. */
+  :root[data-transition='theme']::view-transition-old(root) {
+    animation: none;
+  }
+  :root[data-transition='theme']::view-transition-new(root) {
+    animation: theme-reveal var(--t-move) steps(6, end) both;
+  }
+}
+@keyframes screen-leave {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes screen-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(var(--s-2));
+  }
+}
+@keyframes theme-reveal {
+  from {
+    clip-path: inset(0 0 100% 100%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}

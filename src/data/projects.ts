@@ -13,6 +13,32 @@ export function getChildren(site: Site, project: Project): Project[] {
   return site.projects.filter((p) => p.parentId === project.id);
 }
 
+/**
+ * The same projects, each one moved to just after its parent when the parent is in the list
+ * too (grandchildren after their own parent). Everything else keeps its order. A parent
+ * cycle (a → b → a) has no top, so its projects simply keep their places.
+ */
+export function nestChildren(projects: Project[]): Project[] {
+  const ids = new Set(projects.map((p) => p.id));
+  const children = new Map<string, Project[]>();
+  for (const p of projects) {
+    if (p.parentId && ids.has(p.parentId)) {
+      children.set(p.parentId, [...(children.get(p.parentId) ?? []), p]);
+    }
+  }
+  const out: Project[] = [];
+  const placed = new Set<Project>();
+  const place = (p: Project): void => {
+    if (placed.has(p)) return;
+    placed.add(p);
+    out.push(p);
+    for (const child of children.get(p.id) ?? []) place(child);
+  };
+  for (const p of projects) if (!p.parentId || !ids.has(p.parentId)) place(p);
+  for (const p of projects) place(p);
+  return out;
+}
+
 export interface ProjectFilter {
   /** Free text; every word has to be found somewhere in the project. */
   query?: string;

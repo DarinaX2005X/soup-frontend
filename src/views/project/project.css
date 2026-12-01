@@ -1,0 +1,392 @@
+/*
+  Project page layout. Colours, type, corners and components come from the kit
+  (src/styles); this file only places them, using tokens.
+
+  Desktop: the story in six columns on the left, the panel and the facts in five on
+  the right, one empty column between them. Below 1024 px the two columns dissolve
+  (display: contents) and their pieces are put in reading order for one column:
+  intro, panel, links, story, related projects, details.
+*/
+
+.pp {
+  padding-bottom: var(--space-section);
+}
+
+/* ---------- Way back ---------- */
+
+.pp-crumbs {
+  padding-block: var(--s-5) var(--s-6);
+}
+.pp-crumbs__list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+}
+.pp-crumbs__list li {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.pp-crumbs__home {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.pp-crumbs__home .icon {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.pp-crumbs__sep {
+  color: var(--ink-2);
+}
+
+/* ---------- Two columns, or one in reading order ---------- */
+
+.pp-layout {
+  display: flex;
+  flex-direction: column;
+}
+.pp-main,
+.pp-side {
+  display: contents;
+}
+.pp-intro {
+  order: 1;
+}
+.pp-shot {
+  order: 2;
+}
+.pp-ready {
+  order: 3;
+  margin-top: var(--s-6);
+}
+.pp-block--links {
+  order: 4;
+}
+.pp-block--numbers,
+.pp-block--features,
+.pp-block--about {
+  order: 5;
+}
+.pp-block--related {
+  order: 6;
+}
+.pp-block--details {
+  order: 7;
+}
+
+.pp-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-heading);
+  margin-top: var(--space-section);
+  min-width: 0;
+}
+.pp-side > .pp-block {
+  gap: var(--gap-stack);
+  margin-top: var(--s-7);
+}
+
+/* Tablet: still one reading column, but the short lists of links and details share a row
+   instead of leaving the right half of the screen empty. */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .pp-layout {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--gap-grid);
+    align-items: start;
+  }
+  .pp-main > *,
+  .pp-side > * {
+    grid-column: 1 / -1;
+  }
+  .pp-layout:has(.pp-block--details) .pp-block--links {
+    grid-column: 1;
+  }
+  .pp-layout:has(.pp-block--links) .pp-block--details {
+    grid-column: 2;
+    order: 4;
+  }
+}
+
+@media (min-width: 1024px) {
+  .pp-layout {
+    display: grid;
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+    column-gap: var(--gap-grid);
+    align-items: start;
+  }
+  .pp-main,
+  .pp-side {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .pp-main {
+    grid-column: 1 / span 6;
+  }
+  .pp-side {
+    grid-column: 8 / span 5;
+  }
+  .pp-ready {
+    margin-top: 0;
+  }
+}
+
+/* ---------- Introduction: what it is and who it is for ---------- */
+
+.pp-intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+  min-width: 0;
+}
+.pp-intro__tile {
+  display: flex;
+}
+/* On a phone the mark is the kit's default size, so the name stays on the first screen. */
+@media (max-width: 639px) {
+  .pp-intro__tile :is(.mark, .mark-img) {
+    --mark-size: 72px;
+  }
+}
+.pp-intro__names {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.pp-intro__for {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+
+/* A wide picture gets its own frame instead of being cropped into the tile. */
+.pp-shot {
+  --n: var(--notch-l);
+  --fill: var(--sunk);
+  margin-top: var(--s-6);
+  padding: var(--s-2);
+}
+.pp-shot__img {
+  width: 100%;
+  height: auto;
+}
+
+/* ---------- The panel: can I use it today ---------- */
+
+.pp-ready {
+  --n: var(--notch-l);
+  --b: var(--border);
+  --fill: var(--surface);
+  --edge: var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+  padding: var(--pad-card);
+  min-width: 0;
+}
+.pp-ready__answer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.pp-ready__install {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+/* ---------- Story: numbers, features, description ---------- */
+
+.pp-features {
+  display: grid;
+  gap: var(--s-6) var(--gap-grid);
+}
+@media (min-width: 640px) {
+  .pp-features {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.pp-feature {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  min-width: 0;
+}
+
+.pp-about {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+/* ---------- Side lists: links and details ---------- */
+
+/* Label and value side by side, like the fields of one record. The labels are interface
+   words, so their column can take its natural width; every row shares it via subgrid. */
+.pp-list {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--s-5);
+  row-gap: var(--s-3);
+}
+.pp-list__item {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  row-gap: var(--s-1);
+  align-items: baseline;
+  min-width: 0;
+}
+.pp-list__item dd {
+  grid-column: 2;
+}
+
+.pp-links {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.pp-remote {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-3);
+}
+.pp-remote__img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* ---------- Another project as a row ---------- */
+
+.pp-related__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.pp-related__group + .pp-related__group {
+  margin-top: var(--s-3);
+}
+.pp-related {
+  display: grid;
+  gap: var(--s-2) var(--gap-grid);
+}
+.pp-related > li {
+  display: flex;
+  min-width: 0;
+}
+.pp-related .pp-row {
+  flex: 1;
+}
+/* On a tablet the related projects run in two columns; on desktop they sit in the narrow side. */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .pp-related {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.pp-row {
+  --n: var(--notch-m);
+  --b: var(--border);
+  --fill: var(--surface);
+  --edge: var(--line);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+  min-width: 0;
+  padding: var(--s-3);
+  color: var(--ink);
+  text-decoration: none;
+}
+.pp-row:hover {
+  --fill: var(--surface-hover);
+  --edge: var(--edge-strong);
+}
+.pp-row:active {
+  transform: translateY(1px);
+}
+.pp-row__text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-1);
+  min-width: 0;
+}
+.pp-row__name {
+  overflow-wrap: anywhere;
+}
+
+/* ---------- End of the page ---------- */
+
+.pp-end {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-6);
+  margin-top: var(--space-section);
+  padding-top: var(--s-6);
+  border-top: var(--border) solid var(--line);
+}
+.pp-end__next,
+.pp-end__all {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.pp-end__next {
+  align-self: stretch;
+  align-items: stretch;
+}
+@media (min-width: 1024px) {
+  .pp-end {
+    display: grid;
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+    column-gap: var(--gap-grid);
+    align-items: start;
+  }
+  .pp-end__next {
+    grid-column: 1 / span 6;
+  }
+  .pp-end__all {
+    grid-column: 8 / span 5;
+  }
+}
+
+/* ---------- Motion: the mark says hello, the readiness meter fills to its level ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .pp-intro__tile .mark__f1 {
+    animation: sprite-a calc(2 * var(--sprite-frame)) steps(1) 3;
+  }
+  .pp-intro__tile .mark__f2 {
+    animation: sprite-b calc(2 * var(--sprite-frame)) steps(1) 3;
+  }
+
+  .pp-ready .status[data-kind='released'] .status__meter i,
+  .pp-ready .status[data-kind='beta'] .status__meter i:nth-child(-n + 2),
+  .pp-ready .status[data-kind='in_development'] .status__meter i:first-child {
+    animation: pp-pip var(--sprite-frame) steps(1) both;
+  }
+  .pp-ready .status .status__meter i:nth-child(2) {
+    animation-duration: calc(2 * var(--sprite-frame));
+  }
+  .pp-ready .status .status__meter i:nth-child(3) {
+    animation-duration: calc(3 * var(--sprite-frame));
+  }
+}
+@keyframes pp-pip {
+  from {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--pip-on);
+  }
+}

@@ -7,6 +7,7 @@ import './project/project.css';
 import { getChildren, getParent, groupLinks, type Project, type Site } from '../data';
 import { dataLink, dataText, h, type View } from '../dom';
 import { homeHref, projectHref } from '../router';
+import { createStatusChip } from '../kit';
 import { block, icon, mark, projectRow } from './project/parts';
 import { projectPicture } from './project/picture';
 import { readinessPanel } from './project/readiness';
@@ -37,7 +38,7 @@ export function renderProject(site: Site, p: Project): View {
     pageEnd(site, p),
   );
 
-  return { title: `${p.name} | ${site.company.name}`, content };
+  return { title: p.name, content };
 }
 
 function crumbs(parent: Project | null): HTMLElement {
@@ -150,26 +151,24 @@ function story(p: Project): HTMLElement[] {
 /** Links grouped by what they lead to: website, documentation, download and so on. */
 function links(p: Project): HTMLElement | false {
   const groups = groupLinks(p.links);
-  return (
-    groups.length > 0 &&
-    block(
-      'links',
-      'Links',
-      't-subheading',
-      h(
-        'dl',
-        { class: 'pp-list' },
-        groups.map((group) =>
-          h(
-            'div',
-            { class: 'pp-list__item' },
-            h('dt', { class: 't-label t-quiet' }, group.label),
-            group.links.map((link) => h('dd', { class: 't-body' }, externalLink(dataLink(link)))),
+  if (groups.length === 0) return false;
+  // Only links of kinds the site has no word for: a plain list, without a label that repeats the heading.
+  const body =
+    groups.length === 1 && groups[0].kind === 'other'
+      ? h('ul', { class: 'pp-links' }, groups[0].links.map((link) => h('li', { class: 't-body' }, externalLink(dataLink(link)))))
+      : h(
+          'dl',
+          { class: 'pp-list' },
+          groups.map((group) =>
+            h(
+              'div',
+              { class: 'pp-list__item' },
+              h('dt', { class: 't-label t-quiet' }, group.label),
+              group.links.map((link) => h('dd', { class: 't-body' }, externalLink(dataLink(link)))),
+            ),
           ),
-        ),
-      ),
-    )
-  );
+        );
+  return block('links', 'Links', 't-subheading', body);
 }
 
 function externalLink(element: HTMLElement): HTMLElement {
@@ -183,16 +182,19 @@ function externalLink(element: HTMLElement): HTMLElement {
 function related(site: Site, p: Project, parent: Project | null): HTMLElement | false {
   const children = getChildren(site, p);
   if (!parent && children.length === 0) return false;
+  const group = (caption: string, projects: Project[]) =>
+    h(
+      'div',
+      { class: 'pp-related__group' },
+      h('h3', { class: 't-label t-quiet' }, caption),
+      h('ul', { class: 'pp-related' }, projects.map((x) => h('li', {}, projectRow(x)))),
+    );
   return block(
     'related',
     'Related projects',
     't-subheading',
-    h(
-      'ul',
-      { class: 'pp-related' },
-      parent && h('li', {}, projectRow(parent, 'Part of')),
-      children.map((child, i) => h('li', {}, projectRow(child, i === 0 ? 'Includes' : undefined))),
-    ),
+    parent && group('Part of', [parent]),
+    children.length > 0 && group('Includes', children),
   );
 }
 
@@ -226,15 +228,43 @@ function details(site: Site, p: Project, remote: HTMLElement | null): HTMLElemen
 
 /** The way on: back to every project, or straight to the next one. */
 function pageEnd(site: Site, p: Project): HTMLElement {
-  const index = site.projects.indexOf(p);
-  const next = site.projects.length > 1 ? site.projects[(index + 1) % site.projects.length] : null;
+  const count = site.projects.length;
+  const next = count > 1 ? site.projects[(site.projects.indexOf(p) + 1) % count] : null;
   return h(
     'nav',
     { class: 'pp-end', 'aria-label': 'More projects' },
-    h('a', { class: 'btn btn--secondary', href: homeHref() }, icon('back'), 'All projects'),
-    next && projectRow(next, 'Next project'),
+    next &&
+      h(
+        'div',
+        { class: 'pp-end__next' },
+        h('h2', { class: 't-label t-strong t-quiet', id: 'pp-next' }, 'Next project'),
+        nextCard(next),
+      ),
+    h(
+      'div',
+      { class: 'pp-end__all' },
+      h('p', { class: 't-label t-strong t-quiet' }, 'More from ', dataText('span', site.company.name)),
+      h('a', { class: 'btn btn--secondary', href: homeHref() }, icon('back'), count > 1 ? `All ${count} projects` : 'All projects'),
+    ),
   );
 }
 
-// Kept for symmetry with the other builders: a project's own mark, sized for a list.
-export { mark as projectMark };
+/** The next project as the same card the home page uses, so it reads as one of the list. */
+function nextCard(p: Project): HTMLElement {
+  return h(
+    'article',
+    { class: 'card' },
+    h(
+      'div',
+      { class: 'card__head' },
+      mark(p, 'm'),
+      h(
+        'div',
+        { class: 'card__titles' },
+        h('h3', { class: 'card__name' }, dataText('a', p.name, { class: 'card__link', href: projectHref(p.id) })),
+        h('div', { class: 'status-line' }, createStatusChip(p.status), p.statusNote && dataText('span', p.statusNote, { class: 'status-note' })),
+      ),
+    ),
+    p.summary && dataText('p', p.summary, { class: 'card__summary' }),
+  );
+}

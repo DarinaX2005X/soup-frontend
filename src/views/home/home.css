@@ -1,0 +1,369 @@
+/*
+  Home screen layout. Colours, sizes, corners and type come from the kit
+  (src/styles); this file only places things on the grid, using tokens.
+*/
+
+/* ---------- First screen ---------- */
+
+.home-hero {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: var(--s-7) var(--gap-grid);
+  align-items: start;
+  padding-block: var(--s-7) var(--space-section);
+}
+
+.home-intro {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-5);
+  min-width: 0;
+}
+.home-intro h1 {
+  max-width: 100%;
+}
+.home-lead {
+  max-width: var(--reading-max);
+}
+.home-about {
+  max-width: var(--reading-max);
+}
+.home-intro__action {
+  margin-top: var(--s-3);
+}
+
+/* The count: pixel digits and the sentence they start. */
+.home-count {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  min-width: 0;
+}
+.home-count__number {
+  flex: none;
+  display: flex;
+}
+.home-count__words {
+  min-width: 0;
+}
+
+/* The shelf: every project standing on a floor in its readiness colour. Each readiness
+   is as wide as its share of the projects, so the picture is the count. */
+.home-shelf {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--s-5) var(--s-6);
+}
+.home-shelf__group {
+  --floor: var(--line);
+  flex: var(--count) 1 0%;
+  min-width: min(100%, calc(var(--s-10) + var(--s-3)));
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: var(--s-3);
+}
+.home-shelf__group[data-kind='released'] {
+  --floor: var(--released);
+}
+.home-shelf__group[data-kind='beta'] {
+  --floor: var(--beta);
+}
+.home-shelf__group[data-kind='in_development'] {
+  --floor: var(--in-development);
+}
+.home-shelf__group[data-kind='archived'] {
+  --floor: var(--archived);
+}
+.home-shelf__items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s-2);
+  padding-bottom: var(--s-1);
+}
+.home-shelf__items--named {
+  gap: var(--s-3) var(--s-5);
+}
+.home-shelf__items > li {
+  min-width: 0;
+}
+.home-shelf__label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+  padding: var(--s-3) 0 0;
+  border: 0;
+  color: inherit;
+  text-align: start;
+  /* The floor: one pixel row, two pixels thick, in the readiness colour. */
+  background: linear-gradient(var(--floor) 0 0) top / 100% var(--notch-s) no-repeat;
+}
+
+.home-shelf__count {
+  color: var(--ink-2);
+  transition: color var(--t-hover) var(--ease-out);
+}
+.home-shelf__label:hover .home-shelf__count {
+  color: var(--accent-ink);
+}
+.home-shelf__label:active {
+  transform: translateY(1px);
+}
+
+.home-shelf__item {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.home-shelf__name {
+  min-width: 0;
+  font-size: var(--label-size);
+  line-height: var(--label-lh);
+  font-weight: var(--w-strong);
+  transition: color var(--t-hover) var(--ease-out);
+}
+.home-shelf__item:hover .home-shelf__name {
+  color: var(--accent-ink);
+}
+.home-shelf__item :is(.mark, .mark-img) {
+  transition: transform var(--t-hover) var(--ease-out);
+}
+.home-shelf__item:hover :is(.mark, .mark-img) {
+  transform: translateY(calc(-1 * var(--s-1)));
+}
+
+/* First visit only: sprites hop onto the shelf in two pixel steps, after the count. */
+@media (prefers-reduced-motion: no-preference) {
+  .home-shelf.is-entering .home-shelf__items > li {
+    animation: home-hop var(--t-move) steps(2, jump-end) both;
+    animation-delay: calc(var(--t-hover) + var(--i) * var(--t-press) / 4);
+  }
+}
+@keyframes home-hop {
+  from {
+    transform: translateY(calc(-1 * var(--s-2)));
+  }
+}
+
+@media (min-width: 640px) {
+  .home-shelf__group {
+    /* Room for the longest readiness word; a rare status still gets a readable column. */
+    min-width: min(100%, calc(var(--s-10) + var(--s-7)));
+  }
+}
+
+@media (min-width: 1024px) {
+  .home-hero {
+    padding-block: var(--s-8) var(--space-section);
+    row-gap: var(--s-8);
+  }
+  .home-intro {
+    grid-column: 1 / span 7;
+  }
+  .home-count {
+    grid-column: 8 / -1;
+    align-self: end;
+  }
+}
+
+/* ---------- Search and filters ---------- */
+
+.home-list {
+  display: flex;
+  flex-direction: column;
+  padding-block-end: var(--space-section);
+  scroll-margin-top: var(--s-5);
+}
+.home-list:focus-visible {
+  outline: none;
+}
+
+.home-tools {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+.home-tools__fields {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: var(--gap-inline);
+}
+.home-tools__search {
+  grid-column: 1 / -1;
+}
+.home-select {
+  grid-column: span 2;
+  position: relative;
+}
+.home-select select {
+  appearance: none;
+  padding-inline: var(--s-3) var(--s-6);
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+.home-select option {
+  background: var(--surface);
+  color: var(--ink);
+}
+.home-select__arrow {
+  position: absolute;
+  inset-inline-end: var(--s-3);
+  top: 50%;
+  color: var(--ink-2);
+  transform: translateY(-50%) rotate(-90deg);
+  pointer-events: none;
+}
+
+.home-summary-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-4);
+  min-height: var(--control-h);
+  margin-block: var(--s-4) var(--s-6);
+}
+.home-clear {
+  padding-inline: var(--s-3);
+}
+
+@media (min-width: 640px) {
+  .home-select {
+    grid-column: span 4;
+  }
+}
+@media (min-width: 1024px) {
+  .home-tools__search {
+    grid-column: span 6;
+  }
+  .home-select {
+    grid-column: span 3;
+  }
+}
+
+/* ---------- Groups and cards ---------- */
+
+.home-results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-8);
+}
+
+.home-group__title {
+  scroll-margin-top: var(--s-5);
+}
+
+.home-group__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-2) var(--s-5);
+  margin-bottom: var(--space-heading);
+}
+
+.home-cards > li {
+  grid-column: span 4;
+  display: flex;
+  min-width: 0;
+}
+.home-cards > li > .card {
+  flex: 1;
+}
+.home-cards > .home-cards__wide {
+  grid-column: 1 / -1;
+}
+
+.home-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  flex: 1;
+  min-width: 0;
+}
+.card--featured .home-card__body {
+  gap: var(--s-5);
+}
+.home-card__part {
+  margin: 0;
+}
+.home-card__part .link {
+  font-weight: var(--w-strong);
+  color: var(--ink);
+}
+
+/* Long data stays inside the card; the full text is one click away on the project page. */
+.home-card__name,
+.home-card__summary,
+.home-card__audience {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.home-card__name {
+  -webkit-line-clamp: 3;
+}
+.home-card__summary {
+  -webkit-line-clamp: 7;
+}
+.home-card__audience {
+  -webkit-line-clamp: 3;
+}
+
+.home-card__category {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-end: var(--s-2);
+  color: var(--ink-2);
+}
+
+@media (min-width: 640px) {
+  .home-cards > .home-cards__half {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Featured: two to a row on large screens. An odd last one takes the whole row, with the
+   project on the left and what it does on the right. */
+@media (min-width: 1024px) {
+  .home-cards > .home-cards__half {
+    grid-column: span 6;
+  }
+  .home-card--wide {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    grid-template-rows: auto auto 1fr;
+    gap: var(--s-5) var(--s-7);
+  }
+  .home-card--wide .home-card__body {
+    display: contents;
+  }
+  .home-card--wide .card__head,
+  .home-card--wide .home-card__audience,
+  .home-card--wide .card__foot {
+    grid-column: 1;
+  }
+  .home-card--wide .card__foot {
+    align-self: end;
+  }
+  .home-card--wide .home-card__summary {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+  }
+}
+.home-empty__mark {
+  color: var(--edge-strong);
+}
+
+/* Kit components set their own display; a hidden control must still disappear. */
+.home [hidden] {
+  display: none;
+}

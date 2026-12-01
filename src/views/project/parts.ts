@@ -18,7 +18,7 @@ export function mark(p: Project, size: '' | 's' | 'm' | 'xl'): SVGSVGElement {
 }
 
 /** A section of the page: heading and body, built only when there is a body. */
-export function block(id: string, title: string, headingClass: string, ...body: Node[]): HTMLElement {
+export function block(id: string, title: string, headingClass: string, ...body: (Node | false | null)[]): HTMLElement {
   return h(
     'section',
     { class: `pp-block pp-block--${id}`, 'aria-labelledby': `pp-${id}` },
@@ -28,7 +28,7 @@ export function block(id: string, title: string, headingClass: string, ...body: 
 }
 
 /** Another project as a row: its mark, name and status. The whole row is the link. */
-export function projectRow(p: Project, caption?: string): HTMLElement {
+export function projectRow(p: Project): HTMLElement {
   return h(
     'a',
     { class: 'pp-row px mark-host', href: projectHref(p.id) },
@@ -36,7 +36,6 @@ export function projectRow(p: Project, caption?: string): HTMLElement {
     h(
       'span',
       { class: 'pp-row__text' },
-      caption && h('span', { class: 'pp-row__caption t-label t-quiet' }, caption),
       dataText('span', p.name, { class: 'pp-row__name t-body t-strong' }),
       createStatusChip(p.status),
     ),
