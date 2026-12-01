@@ -42,10 +42,9 @@ function pixelIcon(name          , className = 'icon')         {
                
  
 
-// Seven pigments at one lightness (OKLCH L 0.575), so no tile shouts louder than another.
+// Six pigments at one lightness (OKLCH L 0.575), so no tile shouts louder than another.
 // The cream sprite has at least 3.9:1 contrast on every tile.
 const PIGMENTS                     = [
-  { name: 'brick', tile: '#b95749', light: '#d07061', shade: '#873429', core: '#52160f' },
   { name: 'ochre', tile: '#a76913', light: '#bd8139', shade: '#784400', core: '#482300' },
   { name: 'olive', tile: '#7b7f26', light: '#919545', shade: '#545700', core: '#2f3100' },
   { name: 'jade', tile: '#2f8c62', light: '#4ea379', shade: '#01633f', core: '#003920' },
@@ -53,7 +52,8 @@ const PIGMENTS                     = [
   { name: 'cobalt', tile: '#3e7ac4', light: '#5891d9', shade: '#1e5391', core: '#052d5a' },
   { name: 'plum', tile: '#a75a8f', light: '#bd72a5', shade: '#783765', core: '#481a3b' },
 ];
-// No grey pigment: grey belongs to archived projects (.mark--muted).
+// No grey pigment: grey belongs to archived projects (.mark--muted). No red one either:
+// terracotta belongs to the accent and the company mark.
 
 /** The site accent as a pigment: kept for the company's own mark in the header. */
 const ACCENT_PIGMENT          = {
@@ -80,13 +80,20 @@ const HALF = 4; // columns 0..3, column 3 is the middle
                                           
  
 
-/** FNV-1a, 32 bit. */
+/** FNV-1a, 32 bit, with a final mix. */
 function hash(text        )         {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
     h ^= text.charCodeAt(i);
     h = Math.imul(h, 0x01000193);
   }
+  // Final mix (from MurmurHash3): without it the low bits repeat for ids like "a-1" and
+  // "a-2", and the pigments would bunch up.
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
   return h >>> 0;
 }
 
