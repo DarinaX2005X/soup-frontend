@@ -283,13 +283,16 @@ export function renderProjectList(site: Site, listOptions: ListOptions = {}): Pr
     }
   }
 
+  // The strip watches every group section that showGroups() puts on the page, so it exists
+  // before the first drawing: a drawing at once (any visit to home after the first screen)
+  // reaches bar.watch() before update() returns.
+  const bar = showTools ? listBar(tools!, search, results) : null;
+
   // A category or tag chosen in an earlier visit shows where it was chosen.
   if (filter.category || filter.tag) openPanel(true);
   let progressive = Boolean(listOptions.progressive);
   const ready = update();
   progressive = false;
-
-  const bar = showTools ? listBar(tools!, search, results) : null;
 
   const section = h(
     'section',
@@ -400,8 +403,10 @@ function listBar(tools: HTMLElement, search: HTMLInputElement, results: HTMLElem
     element,
     away,
     watch(section: HTMLElement) {
+      // A section that left the list is let go. "Left the list", not "off the page": a drawing
+      // at once watches its sections before the list itself is on the page.
       for (const old of observed) {
-        if (old.isConnected) continue;
+        if (old.parentNode === results) continue;
         groups.unobserve(old);
         observed.delete(old);
         passing.delete(old);

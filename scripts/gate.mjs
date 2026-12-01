@@ -277,6 +277,77 @@ async function checkQuickChanges(browser, set, viewport, baseUrl) {
   await context.close();
 }
 
+/**
+ * Home → project → home, by the address and by the back button, each step drawn before the
+ * next. A second drawing of home once threw "before initialization" in a promise nobody
+ * awaited, which the quick changes above never waited long enough to see. Where the list has
+ * its strip (search shown, narrower than 1200 px), the strip names the group scrolled into.
+ */
+async function checkRoundTrip(browser, set, viewport, baseUrl) {
+  const say = (level, check, message) => record(level, check, set.name, 'home → project → home', viewport.width, message);
+  const projects = list(set.data.projects).filter((p) => str(p.id));
+  if (projects.length === 0) return;
+  const context = await browser.newContext({ viewport, reducedMotion: 'no-preference' });
+  await context.route('**/*', (route) => (new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort()));
+  const page = await context.newPage();
+  page.on('pageerror', (error) => say('fail', 'gate #4', `uncaught error: ${error.message}`));
+  const hrefs = projects.map((p) => `#/projects/${encodeURIComponent(str(p.id))}`);
+  const setHash = (hash) => page.evaluate((to) => (location.hash = to), hash);
+  const onProject = () => page.waitForSelector('#app > main.pp', { timeout: 5000 });
+  // Home is drawn again once it has as many cards as the first load had.
+  let cards = 0;
+  const onHome = () =>
+    page.waitForFunction((n) => document.querySelector('#app > main.home') && document.querySelectorAll('.home-results .home-card').length >= n, cards, {
+      timeout: 5000,
+    });
+  const strip = async (how) => {
+    if (projects.length < 4 || viewport.width >= 1200) return;
+    const groups = await page.evaluate(() => document.querySelectorAll('.home-results > .home-group').length);
+    for (let i = 0; i < Math.min(groups, 2); i++) {
+      const title = await page.evaluate((index) => {
+        const group = document.querySelectorAll('.home-results > .home-group')[index];
+        const box = group.getBoundingClientRect();
+        window.scrollTo({ top: box.top + scrollY - 100 + Math.max(0, Math.min(400, box.height - innerHeight / 2)), behavior: 'instant' });
+        return group.querySelector('.home-group__title')?.textContent ?? '';
+      }, i);
+      const shown = await page
+        .waitForFunction(
+          (name) => {
+            const bar = document.querySelector('.home-bar');
+            return bar?.classList.contains('is-shown') && !bar.querySelector('.home-bar__group')?.hidden && bar.querySelector('.home-bar__name')?.textContent === name;
+          },
+          title,
+          { timeout: 3000 },
+        )
+        .then(() => true, () => false);
+      if (!shown) say('fail', 'list strip', `after ${how}, the strip does not name group ${i + 1} ("${title}") when scrolled into it`);
+    }
+  };
+  try {
+    await page.goto(baseUrl + '#/');
+    await page.waitForFunction(() => document.documentElement.dataset.state, null, { timeout: 10_000 });
+    cards = await page.evaluate(() => document.querySelectorAll('.home-results .home-card').length);
+    await setHash(hrefs[0]);
+    await onProject();
+    await setHash('#/');
+    await onHome();
+    await strip('going home by the address');
+    await setHash(hrefs[hrefs.length - 1]);
+    await onProject();
+    await page.goBack();
+    await onHome();
+    await strip('going back');
+    await page.goForward();
+    await onProject();
+    await page.goBack();
+    await onHome();
+    await page.waitForTimeout(300);
+  } catch (error) {
+    say('fail', 'gate #1', `home → project → home stopped: ${String(error.message).split(/\r?\n/)[0]}`);
+  }
+  await context.close();
+}
+
 // ---------- main ----------
 
 async function main() {
@@ -345,6 +416,8 @@ async function main() {
       info.push(`${set.name}: home and ${projects.length} project pages × ${VIEWPORTS.length} widths in ${((Date.now() - started) / 1000).toFixed(0)} s`);
       await Promise.all([VIEWPORTS[0], VIEWPORTS[2]].map((viewport) => checkQuickChanges(browser, set, viewport, server.url)));
       info.push(`${set.name}: quick address changes, theme switches and reloads at 360 and 1440`);
+      await Promise.all([VIEWPORTS[0], VIEWPORTS[2]].map((viewport) => checkRoundTrip(browser, set, viewport, server.url)));
+      info.push(`${set.name}: home → project → home by the address and by the back button at 360 and 1440`);
     }
 
     // Pages without data: an unknown project, a broken and a missing site.json.

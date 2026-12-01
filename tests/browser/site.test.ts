@@ -5,19 +5,30 @@
 //   2. a parent that is not in the list is shown as text, not as a link;
 //   3. a status other than the four of the brief is shown exactly as given;
 //   4. a picture on another host is shown as a link (never loaded), a date that cannot be
-//      read is shown as it is.
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+//      read is shown as it is;
+//   5. going home → project → home, by the address and by the back button, draws home without
+//      an error and the strip above the list still names the group scrolled to.
+// Any uncaught error on any page fails the test it happened in. Chromium reports an unhandled
+// promise rejection the same way (Playwright's "pageerror"), so a failed render that nobody
+// awaits fails too.
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { chromium, type Browser, type Page } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
 
 let server: ViteDevServer;
 let browser: Browser;
 let base = '';
+// Every uncaught error and unhandled rejection of every page of the current test.
+let pageErrors: string[] = [];
+// The 40-project set of the gate (scripts/gen-sets.mjs), loaded in beforeAll.
+let fleet: SiteData;
+
+type SiteData = { schema?: number; company: object; projects: Array<{ id: string }> };
 
 const project = (id: string, fields: Record<string, unknown> = {}) => ({ id, name: `Project ${id}`, summary: `What ${id} does.`, status: 'beta', ...fields });
 const many = Array.from({ length: 24 }, (_, i) => project(`p-${i}`, { status: ['released', 'beta', 'in_development', 'archived'][i % 4] }));
 
-const DATA = {
+const DATA: SiteData = {
   schema: 1,
   company: { name: 'Test Works', tagline: 'Tools for tests.', about: 'We make tools. They are for tests.' },
   projects: [
@@ -37,20 +48,28 @@ beforeAll(async () => {
   const address = server.httpServer!.address();
   base = `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 5173}/`;
   browser = await chromium.launch();
+  const { generateSets } = await import(new URL('../../scripts/gen-sets.mjs', import.meta.url).href);
+  fleet = generateSets().find((set: { name: string }) => set.name === 'gen-fleet').data;
 }, 60_000);
+
+afterEach(() => {
+  const errors = pageErrors;
+  pageErrors = [];
+  expect(errors, 'uncaught errors or unhandled rejections on the page').toEqual([]);
+});
 
 afterAll(async () => {
   await browser?.close();
   await server?.close();
 });
 
-async function open(width = 1440): Promise<{ page: Page; outside: string[]; errors: string[] }> {
+async function open(width = 1440, data: SiteData = DATA): Promise<{ page: Page; outside: string[]; errors: string[] }> {
   const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'no-preference' });
   const outside: string[] = [];
   const errors: string[] = [];
   await context.route('**/*', (route) => {
     const url = new URL(route.request().url());
-    if (url.pathname.endsWith('/site.json')) return route.fulfill({ json: DATA });
+    if (url.pathname.endsWith('/site.json')) return route.fulfill({ json: data });
     if (url.hostname !== '127.0.0.1') {
       outside.push(url.href);
       return route.abort();
@@ -58,13 +77,50 @@ async function open(width = 1440): Promise<{ page: Page; outside: string[]; erro
     return route.continue();
   });
   const page = await context.newPage();
-  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('pageerror', (error) => {
+    errors.push(error.message);
+    pageErrors.push(error.message);
+  });
   return { page, outside, errors };
 }
 
 async function showProject(page: Page, id: string): Promise<void> {
   await page.goto(`${base}#/projects/${id}`);
   await page.waitForFunction(() => document.documentElement.dataset.state === 'ready');
+}
+
+/** Changes the address the way a link does, without a new page load. */
+async function setHash(page: Page, hash: string): Promise<void> {
+  await page.evaluate((to) => (location.hash = to), hash);
+}
+
+async function homeDrawn(page: Page, count: number): Promise<void> {
+  await page.waitForFunction((n) => document.querySelector('#app > main.home') !== null && document.querySelectorAll('.home-results .home-card').length >= n, count);
+}
+
+/**
+ * Scrolls into a group, past its head when it is tall enough (so the search above the list is
+ * out of view), and checks that the strip shows that group. The strip names the group only on
+ * screens narrower than 1200 px.
+ */
+async function expectStripShows(page: Page, index: number): Promise<void> {
+  const title = await page.evaluate((i) => {
+    const group = document.querySelectorAll<HTMLElement>('.home-results > .home-group')[i];
+    const box = group.getBoundingClientRect();
+    const into = Math.max(0, Math.min(400, box.height - innerHeight / 2));
+    window.scrollTo({ top: box.top + scrollY - 100 + into, behavior: 'instant' });
+    return group.querySelector('.home-group__title')?.textContent ?? '';
+  }, index);
+  expect(title).not.toBe('');
+  await expect
+    .poll(() =>
+      page.evaluate(() => ({
+        shown: document.querySelector('.home-bar')?.classList.contains('is-shown') ?? false,
+        hidden: document.querySelector<HTMLElement>('.home-bar__group')?.hidden ?? true,
+        name: document.querySelector('.home-bar__name')?.textContent ?? '',
+      })),
+    )
+    .toEqual({ shown: true, hidden: false, name: title });
 }
 
 describe('the site in a browser', () => {
@@ -147,4 +203,40 @@ describe('the site in a browser', () => {
     expect(outside).toEqual([]);
     await page.context().close();
   });
+
+  it('5. goes home → project → home and back again without an error, with the group strip working', async () => {
+    for (const [name, data] of [['test', DATA], ['gen-fleet', fleet]] as const) {
+      const { page, errors } = await open(390, data);
+      const cards = data.projects.length;
+      const ids = data.projects.map((p) => encodeURIComponent(p.id));
+      await page.goto(base);
+      await page.waitForFunction(() => document.documentElement.dataset.state === 'ready');
+      await homeDrawn(page, cards);
+
+      // Home by the address, as a link or `location.hash = '#/'` does.
+      await setHash(page, `#/projects/${ids[0]}`);
+      await page.waitForSelector('#app > main.pp');
+      await setHash(page, '#/');
+      await homeDrawn(page, cards);
+      await expectStripShows(page, 1);
+      await expectStripShows(page, 0);
+
+      // Home by the back button.
+      await setHash(page, `#/projects/${ids[1]}`);
+      await page.waitForSelector('#app > main.pp');
+      await page.goBack();
+      await homeDrawn(page, cards);
+      await expectStripShows(page, 0);
+      await expectStripShows(page, 1);
+
+      // Forward to the project and back once more.
+      await page.goForward();
+      await page.waitForSelector('#app > main.pp');
+      await page.goBack();
+      await homeDrawn(page, cards);
+      await page.waitForTimeout(200);
+      expect(errors, name).toEqual([]);
+      await page.context().close();
+    }
+  }, 60_000);
 });
