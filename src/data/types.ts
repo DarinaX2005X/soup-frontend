@@ -7,8 +7,13 @@ export interface Status {
   kind: StatusKind;
   /** The value from the data, shown as is when kind is 'other'. */
   raw: string;
-  /** Interface word for the status, e.g. "Ready to use". */
+  /**
+   * What the status plate says: the site's word for the four exact values of the brief
+   * ("Ready to use"), otherwise the value as the data wrote it ("RELEASED", "paused").
+   */
   label: string;
+  /** Name of the readiness group: "Ready to use" for "RELEASED" too; the value itself when unknown. */
+  group: string;
   /** Stable key for grouping and filters: the kind, or the raw value for 'other'. */
   key: string;
 }

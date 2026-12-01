@@ -1,4 +1,4 @@
-import { statusGroupKey } from './status';
+import { compareText, OTHER_LABEL, statusGroupKey } from './status';
 import type { Project, Site } from './types';
 
 export function findProject(site: Site, id: string): Project | null {
@@ -79,11 +79,11 @@ export function filterOptions(projects: Project[]): {
     // Statuses outside the four of the brief share one filter, like their group on the list.
     const key = statusGroupKey(p.status);
     const seen = statuses.get(key);
-    count(statuses, key, seen && seen.label !== p.status.label ? 'Other statuses' : p.status.label);
+    count(statuses, key, seen && seen.label !== p.status.group ? OTHER_LABEL : p.status.group);
     if (p.category) count(categories, p.category, p.category);
     for (const tag of p.tags) count(tags, tag, tag);
   }
-  const byLabel = (a: FilterOption, b: FilterOption) => a.label.localeCompare(b.label);
+  const byLabel = (a: FilterOption, b: FilterOption) => compareText(a.label.toLowerCase(), b.label.toLowerCase()) || compareText(a.label, b.label);
   return {
     // projects are already in status order, so insertion order is display order
     statuses: [...statuses.values()],
@@ -129,6 +129,7 @@ function searchText(p: Project): string {
         p.audience,
         p.category,
         p.status.label,
+        p.status.group,
         p.statusNote,
         ...p.tags,
         ...p.description,

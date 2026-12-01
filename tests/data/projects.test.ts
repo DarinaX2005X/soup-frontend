@@ -62,17 +62,30 @@ describe('filterProjects', () => {
     expect(filterProjects(acme.projects, { status: OTHER_GROUP })).toHaveLength(1);
   });
 
-  it('gives every status outside the four of the brief one filter, named as given when there is one', () => {
+  it('filters a spelling of a known status with it, and every unknown status under one filter', () => {
     const odd = normalizeSite(
-      { company: { name: 'Co' }, projects: [{ id: 'a', name: 'A', status: 'RELEASED' }, { id: 'b', name: 'B', status: 'paused' }, { id: 'c', name: 'C', status: 'released' }] },
+      {
+        company: { name: 'Co' },
+        projects: [
+          { id: 'a', name: 'A', status: 'RELEASED' },
+          { id: 'b', name: 'B', status: 'paused' },
+          { id: 'c', name: 'C', status: 'released' },
+          { id: 'd', name: 'D', status: 'Released!' },
+        ],
+      },
       'http://127.0.0.1:8000/site.json',
     );
     expect(filterOptions(odd.projects).statuses.map((s) => [s.value, s.label, s.count])).toEqual([
-      ['released', 'Ready to use', 1],
+      ['released', 'Ready to use', 2],
       [OTHER_GROUP, 'Other statuses', 2],
     ]);
-    expect(filterOptions(odd.projects.filter((p) => p.id === 'a')).statuses[0].label).toBe('RELEASED');
-    expect(filterProjects(odd.projects, { status: OTHER_GROUP }).map((p) => p.id).sort()).toEqual(['a', 'b']);
+    expect(filterOptions(odd.projects.filter((p) => p.id === 'a')).statuses[0].label).toBe('Ready to use');
+    expect(filterOptions(odd.projects.filter((p) => p.id === 'b')).statuses[0].label).toBe('paused');
+    expect(filterProjects(odd.projects, { status: 'released' }).map((p) => p.id).sort()).toEqual(['a', 'c']);
+    expect(filterProjects(odd.projects, { status: OTHER_GROUP }).map((p) => p.id).sort()).toEqual(['b', 'd']);
+    // A search finds the project by the words the data used and by the group it belongs to.
+    expect(filterProjects(odd.projects, { query: 'ready to use' }).map((p) => p.id).sort()).toEqual(['a', 'c']);
+    expect(filterProjects(odd.projects, { query: 'RELEASED' }).map((p) => p.id).sort()).toEqual(['a', 'd']);
   });
 });
 

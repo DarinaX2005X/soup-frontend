@@ -10,7 +10,7 @@
 */
 
 .pp {
-  padding-bottom: var(--space-section);
+  padding-bottom: var(--s-6);
 }
 
 /* ---------- Way back ---------- */
@@ -337,10 +337,9 @@
 /* ---------- End of the page ---------- */
 
 .pp-end {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--s-6);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-6) var(--gap-grid);
   margin-top: var(--space-section);
   padding-top: var(--s-6);
   border-top: var(--border) solid var(--line);
@@ -349,26 +348,60 @@
 .pp-end__all {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   gap: var(--s-3);
   min-width: 0;
 }
-.pp-end__next {
-  align-self: stretch;
-  align-items: stretch;
+.pp-end__next > .card {
+  flex: 1;
 }
-@media (min-width: 1024px) {
+/* Back to the list: a tile of the card material. */
+.pp-end__back {
+  --n: var(--notch-l);
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--s-4);
+  min-height: 88px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.pp-end__back:hover {
+  --fill: var(--card-hover);
+}
+.pp-end__back:active {
+  transform: translateY(1px);
+}
+/* The arrow on the kit's icon plate, filled with the accent under the pointer like a link tile. */
+.pp-end__back:hover .link-tile__icon {
+  --fill: var(--accent);
+  color: var(--on-accent);
+}
+.pp-end__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  min-width: 0;
+}
+@media (min-width: 640px) {
   .pp-end {
-    display: grid;
     grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-    column-gap: var(--gap-grid);
-    align-items: start;
   }
   .pp-end__all {
-    grid-column: 1 / span 5;
+    grid-column: span 3;
   }
   .pp-end__next {
-    grid-column: 7 / span 6;
+    grid-column: span 5;
+  }
+  .pp-end--single .pp-end__all {
+    grid-column: span 4;
+  }
+}
+@media (min-width: 1024px) {
+  .pp-end__all {
+    grid-column: span 4;
+  }
+  .pp-end__next {
+    grid-column: span 8;
   }
 }
 

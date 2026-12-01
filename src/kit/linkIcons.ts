@@ -104,20 +104,36 @@ const LINK_ICONS = {
     '############',
     '............',
   ],
-  // The cat in a circle, cut out of the disc as on the real mark.
+  // The cat cut out of a disc, as on the real mark: two ears, the head, the body down to the
+  // edge and the tail curling up on the left.
   github: [
     '...######...',
-    '.##########.',
-    '##.######.##',
-    '##..####..##',
-    '##........##',
+    '..########..',
+    '.##.####.##.',
+    '###..##..###',
+    '###......###',
     '##........##',
     '##........##',
     '###......###',
-    '.#.#....###.',
+    '#..##...####',
     '.##.....###.',
-    '.###....###.',
+    '..##....##..',
     '...#....#...',
+  ],
+  // A "P" cut out of a disc.
+  producthunt: [
+    '...######...',
+    '.##########.',
+    '.##########.',
+    '###.....####',
+    '###.###..###',
+    '###.####.###',
+    '###.###..###',
+    '###.....####',
+    '###.########',
+    '.##.#######.',
+    '.##########.',
+    '...######...',
   ],
   discord: [
     '............',
@@ -243,6 +259,7 @@ const HOSTS: Array<[RegExp, LinkIconName]> = [
   [/(^|\.)(youtube\.com|youtu\.be)$/, 'youtube'],
   [/(^|\.)linkedin\.com$/, 'linkedin'],
   [/(^|\.)(x\.com|twitter\.com)$/, 'x'],
+  [/(^|\.)producthunt\.com$/, 'producthunt'],
 ];
 
 const KINDS: Record<string, LinkIconName> = {
@@ -313,7 +330,10 @@ export function linkTile<T extends HTMLElement>(anchor: T, options: LinkTileOpti
   const name = document.createElement('span');
   name.className = 'link-tile__label';
   name.dir = 'auto';
-  name.textContent = label;
+  // An address breaks only after its @, never inside the name or the domain.
+  const at = /^\S+@\S+$/.test(label) ? label.indexOf('@') + 1 : 0;
+  if (at) name.append(label.slice(0, at), document.createElement('wbr'), label.slice(at));
+  else name.textContent = label;
   text.append(name);
   if (options.note) {
     const note = document.createElement('span');

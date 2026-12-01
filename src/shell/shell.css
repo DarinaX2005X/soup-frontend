@@ -90,15 +90,14 @@ body {
   color: var(--ink);
   font-weight: var(--w-strong);
   text-decoration: none;
-  background: linear-gradient(90deg, var(--accent) 50%, transparent 0) left calc(50% + 0.8em) / 4px 2px repeat-x;
-  background-size: 0 2px;
+  background: linear-gradient(var(--accent) 0 0) left calc(50% + 0.8em) / 0 2px no-repeat;
   transition:
     color var(--t-hover) var(--ease-out),
     background-size var(--t-hover) steps(4, jump-end);
 }
 .site-nav__link:hover {
   color: var(--accent-ink);
-  background-size: 4px 2px;
+  background-size: 100% 2px;
 }
 .site-nav__link:active {
   transform: translateY(1px);
@@ -120,7 +119,7 @@ body {
 /* ---------- Footer ---------- */
 
 .site-footer {
-  margin-top: var(--space-section);
+  margin-top: var(--s-6);
 }
 
 /* Slot for the kit's footer scene, above the ground. Empty, it takes no space. */
@@ -307,6 +306,14 @@ body {
 }
 
 /* ---------- Theme change (src/shell/theme.ts, pixelFront.ts) ---------- */
+
+/* The new colours come in without the hover transitions, so no surface passes through an
+   in-between colour. Listed by class (not *), so taking the mark away afterwards restyles only
+   these elements, not the whole page. */
+:root[data-theme-swap]
+  :is(.px, .btn, .chip, .field, .install, .menu__item, .card, .tile, .link-tile, .link-tile__icon, .link-tile__out, .link, .site-nav__link, .site-brand__name, .home-card__more) {
+  transition: none !important;
+}
 
 @media (prefers-reduced-motion: no-preference) {
   /* The old page stands still and the new theme is clipped to a front of pixels growing

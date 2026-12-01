@@ -7,6 +7,8 @@ import type { Link } from './data';
 export interface View {
   title: string;
   content: Node;
+  /** Settles when content still being added after the first frame is all there. */
+  ready?: Promise<void>;
 }
 
 export type Child = Node | string | false | null | undefined;
@@ -42,4 +44,21 @@ export function dataText<K extends keyof HTMLElementTagNameMap>(
 export function dataLink(link: Link, attrs: Attrs = {}): HTMLElement {
   if (!link.href) return dataText('span', link.label, attrs);
   return dataText('a', link.label, { href: link.href, rel: 'noopener noreferrer', ...attrs });
+}
+
+/**
+ * The next frame, then a fresh task in it: work split this way lets the browser paint between
+ * the pieces. A hidden tab (no frames) goes on after a moment.
+ */
+export function nextFrame(): Promise<void> {
+  return new Promise((resolve) => {
+    let done = false;
+    const go = () => {
+      if (done) return;
+      done = true;
+      setTimeout(resolve, 0);
+    };
+    requestAnimationFrame(go);
+    setTimeout(go, 120);
+  });
 }

@@ -1,5 +1,5 @@
 import { emailHref, safeHref } from './links';
-import { compareStatus, toStatus } from './status';
+import { compareStatus, compareText, toStatus } from './status';
 import type { Company, Feature, Highlight, Link, Project, ProjectImage, Site } from './types';
 
 /** site.json is not an object we can read at all. */
@@ -82,8 +82,8 @@ function compareProjects(a: Project, b: Project): number {
   return (
     compareStatus(a.status, b.status) ||
     Number(b.featured) - Number(a.featured) ||
-    b.updated.localeCompare(a.updated) ||
-    a.name.localeCompare(b.name)
+    compareText(b.updated, a.updated) ||
+    compareText(a.name.toLowerCase(), b.name.toLowerCase())
   );
 }
 

@@ -21,3 +21,13 @@ describe('splitAbout', () => {
     expect(splitAbout([])).toEqual({ thought: '', rest: [] });
   });
 });
+
+describe('splitAbout without the segmenter', () => {
+  it('splits at a stop followed by a space, keeping quotes and brackets with their sentence', () => {
+    const about = ['Tools for “small shops.” They keep stock (and orders.) Made in Almaty.'];
+    expect(splitAbout(about).thought).toBe('Tools for “small shops.” They keep stock (and orders.)');
+    expect(splitAbout(['Мы делаем простые инструменты для маленьких магазинов по всей стране. Ещё одно предложение тут.']).thought).toBe(
+      'Мы делаем простые инструменты для маленьких магазинов по всей стране.',
+    );
+  });
+});

@@ -17,8 +17,11 @@ export async function loadSite(path = './site.json'): Promise<LoadResult> {
   let response: Response;
   let body: string;
   try {
-    // no-store: the file is swapped between runs and must never come from cache.
-    response = await fetch(url, { cache: 'no-store', signal: abort.signal });
+    // no-store: the file is swapped between runs and must never come from cache. The first load
+    // takes the request index.html started early, if there is one and it asked for this file.
+    const early = takeEarlyRequest(path);
+    const timeout = new Promise<never>((_, reject) => abort.signal.addEventListener('abort', () => reject(new Error('timeout'))));
+    response = await Promise.race([early ?? fetch(url, { cache: 'no-store', signal: abort.signal }), timeout]);
     if (!response.ok) return { ok: false, error: 'missing' };
     body = await response.text();
   } catch {
@@ -35,4 +38,12 @@ export async function loadSite(path = './site.json'): Promise<LoadResult> {
     }
     throw error;
   }
+}
+
+/** The request for ./site.json that index.html starts before the script loads; given out once. */
+function takeEarlyRequest(path: string): Promise<Response> | null {
+  const holder = window as unknown as { __siteRequest?: Promise<Response> };
+  const early = holder.__siteRequest;
+  delete holder.__siteRequest;
+  return path === './site.json' && early instanceof Promise ? early : null;
 }

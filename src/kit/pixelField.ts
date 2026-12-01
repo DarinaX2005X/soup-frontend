@@ -2,8 +2,7 @@
 // cells; each cell holds one square whose size and colour follow a slow field of light, so
 // light reads as pixels growing and shrinking rather than as a gradient. One world from top
 // to bottom: light comes from the upper left, the first screen ends in a surface of slow
-// waves, the list below holds large pictures of each state made of the same squares, and the
-// footer stands in the dawn.
+// waves, the list below stays a quiet dither, and the footer stands in the dawn.
 //
 // What shapes the field (attributes on the page, re-read by the field itself):
 // - data-field="loud" (the first screen): shafts of light falling from its upper left
@@ -11,11 +10,6 @@
 //   across the whole width, which carries the first screen into the list below it;
 // - data-field="calm" (the text of the first screen): the field fades out around it, so the
 //   text always stands on a clear field;
-// - data-field="picture" with data-picture="<state>" (the head of a group of projects): the
-//   state picture drawn large in squares under the element, assembling pixel by pixel the
-//   first time it comes into view; its moving parts move. Drawn only where the element's CSS
-//   says there is room: --field-picture: below (otherwise nothing, e.g. on phones where the
-//   cards cover that place);
 // - data-field="horizon" (the footer scene): the dawn rising from its bottom line;
 // - data-field="soft" (the footer's pixel name): inside it only the small dim squares of the
 //   field remain, so pixels drawn there over the field stay readable;
@@ -27,8 +21,6 @@
 // hidden tab and when its host is off screen, and under prefers-reduced-motion draws still
 // frames only. Colours come from --field-1 … --field-4 on the host, so both themes are designed
 // in CSS.
-
-import { statePictureRows, type PictureKind } from './statePictures';
 
 export interface PixelFieldOptions {
   /** Kept for compatibility; the field no longer draws the company into itself. */
@@ -59,12 +51,9 @@ const TRAIL_MS = 520; // how long a square lit by the passing pointer takes to f
 const TRAIL_R = 11; // px, reach of one trail point
 const DROP_MS = 1100; // a press: how long its ring travels
 const DROP_R = 260; // px, how far it goes
-const ASSEMBLE_MS = 900; // a state picture assembling when it first comes into view
 const FRAME_MS = 50;
 // What a visitor reads or presses: the pointer ring keeps away from it.
 const CONTENT = 'p, h1, h2, h3, h4, li, dt, dd, a, button, input, label, code, figure, img, svg, .card, .px, .status, .tag, .chip, .install, .field';
-// How strongly each letter of a state picture lights its squares.
-const PICTURE_LEVEL: Record<string, number> = { s: 0.78, k: 0.78, b: 0.78, h: 0.78, x: 0.78, d: 0.62, H: 0.62, c: 0.36, C: 0.36, w: 0.3 };
 
 function hash2(x: number, y: number, seed: number): number {
   let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ seed;
@@ -72,18 +61,58 @@ function hash2(x: number, y: number, seed: number): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-function noise(x: number, y: number, seed: number): number {
-  const xi = Math.floor(x);
-  const yi = Math.floor(y);
-  const xf = x - xi;
-  const yf = y - yi;
-  const u = xf * xf * (3 - 2 * xf);
-  const v = yf * yf * (3 - 2 * yf);
-  const a = hash2(xi, yi, seed);
-  const b = hash2(xi + 1, yi, seed);
-  const c = hash2(xi, yi + 1, seed);
-  const d = hash2(xi + 1, yi + 1, seed);
-  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+/**
+ * Value noise (smoothly blended random corners), made cheap for a whole grid at once: the noise is sampled at
+ * x = c·sx + ox, y = r·sy + oy for every column c and row r, so the lattice corners and the
+ * smoothstep weights are worked out once per column, once per row and once per corner, and a
+ * cell only blends four numbers.
+ */
+interface Lattice {
+  cx: Int32Array;
+  ux: Float32Array;
+  cy: Int32Array;
+  vy: Float32Array;
+  h: Float32Array;
+  w: number;
+}
+
+function lattice(cols: number, rows: number, sx: number, ox: number, sy: number, oy: number, seed: number): Lattice {
+  const cx = new Int32Array(cols);
+  const ux = new Float32Array(cols);
+  const cy = new Int32Array(rows);
+  const vy = new Float32Array(rows);
+  const x0 = Math.floor(ox);
+  const y0 = Math.floor(oy);
+  for (let c = 0; c < cols; c++) {
+    const x = c * sx + ox;
+    const xi = Math.floor(x);
+    const f = x - xi;
+    cx[c] = xi - x0;
+    ux[c] = f * f * (3 - 2 * f);
+  }
+  for (let r = 0; r < rows; r++) {
+    const y = r * sy + oy;
+    const yi = Math.floor(y);
+    const f = y - yi;
+    cy[r] = yi - y0;
+    vy[r] = f * f * (3 - 2 * f);
+  }
+  const w = (cols ? cx[cols - 1] : 0) + 2;
+  const hgt = (rows ? cy[rows - 1] : 0) + 2;
+  const h = new Float32Array(w * hgt);
+  for (let j = 0; j < hgt; j++) for (let i = 0; i < w; i++) h[j * w + i] = hash2(x0 + i, y0 + j, seed);
+  return { cx, ux, cy, vy, h, w };
+}
+
+function sample(L: Lattice, c: number, r: number): number {
+  const i = L.cy[r] * L.w + L.cx[c];
+  const a = L.h[i];
+  const b = L.h[i + 1];
+  const d = L.h[i + L.w];
+  const e = L.h[i + L.w + 1];
+  const u = L.ux[c];
+  const v = L.vy[r];
+  return a + (b - a) * u + (d - a) * v + (a - b - d + e) * u * v;
 }
 
 const smooth = (e0: number, e1: number, x: number) => {
@@ -96,14 +125,6 @@ interface Box {
   top: number;
   right: number;
   bottom: number;
-}
-
-interface Picture {
-  el: Element;
-  rows: readonly string[];
-  /** When it first came into view (performance.now), 0 while it has not. */
-  seen: number;
-  below: boolean;
 }
 
 export function startPixelField(host: HTMLElement, options: PixelFieldOptions = {}): PixelField {
@@ -129,7 +150,6 @@ export function startPixelField(host: HTMLElement, options: PixelFieldOptions = 
   let calm: Element[] = [];
   let horizon: Element[] = [];
   let soft: Element[] = [];
-  let pictures: Picture[] = [];
   let frame = 0;
   let timer = 0;
   let raf = 0;
@@ -155,13 +175,6 @@ export function startPixelField(host: HTMLElement, options: PixelFieldOptions = 
     calm = [...scope.querySelectorAll('[data-field="calm"]')];
     horizon = [...scope.querySelectorAll('[data-field="horizon"]')];
     soft = [...scope.querySelectorAll('[data-field="soft"]')];
-    const next: Picture[] = [];
-    for (const el of scope.querySelectorAll<HTMLElement>('[data-field="picture"]')) {
-      const known = pictures.find((p) => p.el === el);
-      const below = getComputedStyle(el).getPropertyValue('--field-picture').trim() === 'below';
-      next.push({ el, rows: statePictureRows((el.dataset.picture ?? 'other') as PictureKind), seen: known?.seen ?? 0, below });
-    }
-    pictures = next;
   }
 
   function resize(): void {
@@ -242,24 +255,6 @@ export function startPixelField(host: HTMLElement, options: PixelFieldOptions = 
     const surfaceAt = (b: Box, x: number) =>
       b.bottom - surfaceDepth * (0.55 + 0.22 * Math.sin(x * 0.0052 + t * 0.42) + 0.14 * Math.sin(x * 0.0131 - t * 0.71) + 0.06 * Math.sin(x * 0.031 + t * 1.3));
 
-    // State pictures: where each one stands, at what scale, and how far it has assembled.
-    const pics: Array<{ rows: readonly string[]; c0: number; r0: number; sc: number; clipR: number; progress: number }> = [];
-    for (const p of pictures) {
-      if (!p.below) continue;
-      const b = boxOf(p.el, origin);
-      const parent = p.el.parentElement ? boxOf(p.el.parentElement, origin) : null;
-      if (!b || !parent) continue;
-      if (parent.bottom < 0 || parent.top > height) continue;
-      const sc = Math.max(1, Math.min(3, Math.floor((b.right - b.left) / (12 * cell))));
-      const c0 = Math.round(b.left / cell);
-      const r0 = Math.ceil(b.bottom / cell) + 2;
-      const clipR = Math.floor(parent.bottom / cell);
-      if (clipR - r0 < 6 * sc) continue;
-      if (!p.seen && r0 * cell < height * 0.92) p.seen = now;
-      const progress = still ? 1 : p.seen ? Math.min(1, (now - p.seen) / ASSEMBLE_MS) : 0;
-      if (progress > 0) pics.push({ rows: p.rows, c0, r0, sc, clipR, progress });
-    }
-
     lensLevel += ((pointer && !overContent ? 1 : 0) - lensLevel) * 0.35;
     if (lensLevel < 0.02) lensLevel = 0;
     const lensOn = pointer !== null && lensLevel > 0 && !still && finePointer.matches;
@@ -271,6 +266,26 @@ export function startPixelField(host: HTMLElement, options: PixelFieldOptions = 
     const calmFade = Math.min(CALM_FADE, width * 0.12);
     const n1 = t * 0.05;
     const n2 = t * 0.035;
+    // Two layers of noise for the whole grid, and each mass of light as a column part times a
+    // row part (a round glow is exp(−dx²) · exp(−dy²)).
+    const fine = lattice(cols, rows, 0.09, n1, 0.09, scroll * 0.12 - n2, 7);
+    const coarse = lattice(cols, rows, 0.23, -n2, 0.23, n1, 13);
+    const massX = masses.map((m) => {
+      const out = new Float32Array(cols);
+      for (let c = 0; c < cols; c++) {
+        const dx = (c + 0.5) * cell - m.x;
+        out[c] = Math.exp(-(dx * dx) / (2 * m.s * m.s));
+      }
+      return out;
+    });
+    const massY = masses.map((m) => {
+      const out = new Float32Array(rows);
+      for (let r = 0; r < rows; r++) {
+        const dy = (r + 0.5) * cell - m.y;
+        out[r] = Math.exp(-(dy * dy) / (2 * m.s * m.s));
+      }
+      return out;
+    });
     // Shafts of light from the upper left, at about 35 degrees, drifting slowly sideways. The
     // stripes are sin(u) of u = x·sin − y·cos, split into a part per column and a part per row
     // (sin(a − b) = sin a cos b − cos a sin b), so a cell costs a few multiplications; the
@@ -331,14 +346,9 @@ export function startPixelField(host: HTMLElement, options: PixelFieldOptions = 
         }
 
         let mass = 0;
-        for (const m of masses) {
-          const dx = x - m.x;
-          const dy = y - m.y;
-          const q = (dx * dx + dy * dy) / (2 * m.s * m.s);
-          if (q < 9) mass += Math.exp(-q);
-        }
-        let n = noise(c * 0.09 + n1, r * 0.09 + scroll * 0.12 - n2, 7);
-        n = mass > 0.04 ? n * 0.65 + noise(c * 0.23 - n2, r * 0.23 + n1, 13) * 0.35 : n;
+        for (let k = 0; k < massX.length; k++) mass += massX[k][c] * massY[k][r];
+        let n = sample(fine, c, r);
+        n = mass > 0.04 ? n * 0.65 + sample(coarse, c, r) * 0.35 : n;
         // A halftone gradient: smooth masses, the texture only roughens their edges.
         const m = Math.min(1, mass);
         let v = amp * (0.2 * n * n + m * (0.78 + 0.32 * (n - 0.5)));
@@ -362,25 +372,6 @@ export function startPixelField(host: HTMLElement, options: PixelFieldOptions = 
             const lip = below < cell * 3 ? Math.exp(-(below * below) / (2 * cell * cell * 0.6)) : 0;
             v = Math.max(v, (0.66 * body + 0.5 * lip) * (0.88 + 0.3 * (n - 0.5)));
           }
-        }
-
-        // Large state pictures, each pixel of the drawing a block of sc × sc squares.
-        for (const p of pics) {
-          if (r >= p.clipR || r < p.r0 || c < p.c0) continue;
-          const gx = Math.floor((c - p.c0) / p.sc);
-          const gy = Math.floor((r - p.r0) / p.sc);
-          if (gx > 11 || gy > 11) continue;
-          let ch = p.rows[gy][gx];
-          // Moving parts: bubbles rise a pixel, a cursor blinks.
-          if (!still && Math.floor(t / 0.8) % 2 === 1) {
-            if (gy < 11 && p.rows[gy + 1][gx] === 'b') ch = 'b';
-            else if (ch === 'b') ch = '.';
-          }
-          if (!still && ch === 'x' && Math.floor(t / 0.55) % 2 === 1) ch = 'w';
-          const lv = PICTURE_LEVEL[ch];
-          if (!lv) continue;
-          if (p.progress < 1 && BAYER4[((gy & 3) << 2) | (gx & 3)] > p.progress) continue;
-          v = Math.max(v, lv * (0.92 + 0.16 * (n - 0.5)));
         }
 
         // A horizon (the footer scene): the dawn, a glow of squares rising from its bottom
@@ -523,11 +514,15 @@ export function startPixelField(host: HTMLElement, options: PixelFieldOptions = 
       render(now);
     });
   };
-  // Redrawn at once, not on the next frame of the loop: a theme change captures the page right
-  // after it, and the field must already be in the new colours then.
+  // Redrawn in the next frame, not in the one that restyles the page: a theme change grows
+  // from its button, so the first frame of it shows almost nothing of the new page yet.
+  let themeFrame = 0;
   const onTheme = () => {
-    readPalette();
-    if (width) render(performance.now());
+    cancelAnimationFrame(themeFrame);
+    themeFrame = requestAnimationFrame((now) => {
+      readPalette();
+      if (width && !stopped) render(now);
+    });
   };
   const io = new IntersectionObserver((entries) => {
     visible = entries.some((e) => e.isIntersecting);

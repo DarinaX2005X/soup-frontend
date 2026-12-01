@@ -6,12 +6,21 @@
     <meta name="color-scheme" content="light dark" />
     <meta name="description" content="Every project of the company: what each one does, who it is for and whether you can use it today." />
     <title>Projects</title>
+    <!-- The tab icon is inline, so the browser never asks the server for /favicon.ico. The site
+         swaps it for the company's own pixel mark once the data is in (src/shell/header.ts). -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath fill='%23b94d23' d='M2 0H16V2H18V16H16V18H2V16H0V2H2Z'/%3E%3Cpath fill='%23d46739' d='M2 0H16V1H2ZM0 2H2V3H0ZM16 2H18V3H16Z'/%3E%3Cpath fill='%237b290c' d='M2 17H16V18H2ZM0 15H2V16H0ZM16 15H18V16H16Z'/%3E%3Cpath fill='%23fff7ec' d='M5 5h8v2H5zM5 9h8v2H5zM5 13h8v2H5z'/%3E%3C/svg%3E" />
     <script>
       // A theme the visitor picked (light or dark), applied before the first paint so the wrong
       // theme never flashes. Nothing stored means: follow the system (see src/shell/theme.ts).
       try {
         var theme = localStorage.getItem('theme');
         if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+      } catch (e) {}
+      // The data is asked for at once, alongside the script, instead of after it has run.
+      // src/data/load.ts takes this request on the first load.
+      try {
+        window.__siteRequest = fetch('./site.json', { cache: 'no-store' });
+        window.__siteRequest.catch(function () {});
       } catch (e) {}
     </script>
     <link rel="preload" href="./fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin />

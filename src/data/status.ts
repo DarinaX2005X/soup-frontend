@@ -10,17 +10,29 @@ const KNOWN: Record<Exclude<StatusKind, 'other'>, string> = {
 /** Display order: what can be used today comes first, archived last. */
 export const STATUS_ORDER: StatusKind[] = ['released', 'beta', 'in_development', 'other', 'archived'];
 
+/** Name of the one group for every status the site cannot read. */
+export const OTHER_LABEL = 'Other statuses';
+
 /**
- * The brief names four values: released, beta, in_development, archived. "Any other value is
- * shown as given", so only those exact words get the site's own wording; "RELEASED" or
- * "In development" are other values and appear on the page exactly as the data has them.
+ * The brief names four values: released, beta, in_development, archived. Data written by
+ * hand spells them in other ways too ("RELEASED", "In development", "in-development"), and
+ * those plainly mean the same thing: case, spaces, hyphens and underscores are ignored when
+ * the status is read. Nothing else is guessed ("in-dev", "Released!", "beta2" stay unknown).
+ *
+ * "Any other value is shown as given": the words the data wrote are what the status plate
+ * shows whenever they differ from the four exact values, so "RELEASED" reads "RELEASED" on
+ * its card, in the group "Ready to use". An unknown value is shown as given and its readiness
+ * is not guessed at all.
  */
 export function toStatus(value: string): Status {
-  if (Object.hasOwn(KNOWN, value)) {
-    const kind = value as keyof typeof KNOWN;
-    return { kind, raw: value, label: KNOWN[kind], key: kind };
+  const canonical = value.toLowerCase().replace(/[\s_-]+/g, '_').replace(/^_+|_+$/g, '');
+  if (Object.hasOwn(KNOWN, canonical)) {
+    const kind = canonical as keyof typeof KNOWN;
+    const label = value === kind ? KNOWN[kind] : value;
+    return { kind, raw: value, label, key: kind, group: KNOWN[kind] };
   }
-  return { kind: 'other', raw: value, label: value || 'Status not given', key: value };
+  const label = value || 'Status not given';
+  return { kind: 'other', raw: value, label, key: value, group: label };
 }
 
 export interface StatusGroup {
@@ -38,17 +50,17 @@ export interface StatusGroup {
 export function groupByStatus(projects: Project[]): StatusGroup[] {
   const groups = new Map<string, StatusGroup>();
   for (const project of projects) {
-    const { kind, label } = project.status;
+    const { kind, group: label } = project.status;
     const groupKey = statusGroupKey(project.status);
     const group = groups.get(groupKey) ?? { key: groupKey, kind, label, projects: [] };
-    if (group.label !== label) group.label = 'Other statuses';
+    if (group.label !== label) group.label = OTHER_LABEL;
     group.projects.push(project);
     groups.set(groupKey, group);
   }
   return [...groups.values()].sort(compareGroups);
 }
 
-/** Key of the one group for every status outside the four the brief names. */
+/** Key of the one group for every status outside the four of the brief. */
 export const OTHER_GROUP = 'other';
 
 /** The group a status belongs to: its kind for the four of the brief, OTHER_GROUP for the rest. */
@@ -73,8 +85,13 @@ export function statusSummary(projects: Project[]): StatusCount[] {
   }));
 }
 
+/** Plain comparison: the order only has to be stable, and the locale-aware one is slow to start. */
+export function compareText(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 export function compareStatus(a: Status, b: Status): number {
-  return STATUS_ORDER.indexOf(a.kind) - STATUS_ORDER.indexOf(b.kind) || a.key.localeCompare(b.key);
+  return STATUS_ORDER.indexOf(a.kind) - STATUS_ORDER.indexOf(b.kind) || compareText(a.key, b.key);
 }
 
 function compareGroups(a: StatusGroup, b: StatusGroup): number {

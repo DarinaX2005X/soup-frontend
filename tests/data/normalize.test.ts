@@ -74,18 +74,38 @@ describe('normalizeSite', () => {
     expect(kinds.indexOf('other')).toBeLessThan(kinds.indexOf('archived'));
   });
 
-  it('shows any value other than the four of the brief exactly as given', () => {
-    // The brief: "released, beta, in_development, archived. Any other value is shown as given."
-    for (const raw of ['RELEASED', 'In development', 'in-development', 'Released ', 'paused']) {
+  it('reads the four statuses of the brief whatever their case, spaces, hyphens or underscores', () => {
+    for (const [raw, kind, group] of [
+      ['RELEASED', 'released', 'Ready to use'],
+      ['Released ', 'released', 'Ready to use'],
+      ['In development', 'in_development', 'In development'],
+      ['in-development', 'in_development', 'In development'],
+      ['IN_DEVELOPMENT', 'in_development', 'In development'],
+      ['in development', 'in_development', 'In development'],
+      ['Beta', 'beta', 'In beta'],
+      ['ARCHIVED', 'archived', 'Archived'],
+    ]) {
       const status = project({ status: raw }).status;
-      expect(status.kind, raw).toBe('other');
+      expect(status.kind, raw).toBe(kind);
+      expect(status.group, raw).toBe(group);
+      // "Any other value is shown as given": the plate keeps the words of the data.
       expect(status.label, raw).toBe(raw.trim());
     }
-    expect(project({ status: 'released' }).status).toMatchObject({ kind: 'released', label: 'Ready to use' });
-    expect(project({ status: 'in_development' }).status.kind).toBe('in_development');
+    expect(project({ status: 'released' }).status).toMatchObject({ kind: 'released', label: 'Ready to use', group: 'Ready to use' });
+    expect(project({ status: 'in_development' }).status).toMatchObject({ kind: 'in_development', label: 'In development' });
   });
 
-  it('puts every status the site has no word for into one group, named by it when there is one', () => {
+  it('does not guess at values that only look like a known status', () => {
+    for (const raw of ['in-dev', 'Released!', 'beta2', 'paused', 'sunset_2027', 'Coming soon', 'pre-release']) {
+      const status = project({ status: raw }).status;
+      expect(status.kind, raw).toBe('other');
+      expect(status.label, raw).toBe(raw);
+      expect(status.group, raw).toBe(raw);
+    }
+    expect(project({ status: '' }).status).toMatchObject({ kind: 'other', label: 'Status not given' });
+  });
+
+  it('puts spellings of a known status into its group, and only the unknown ones into the other group', () => {
     const site = normalizeSite(
       {
         company: { name: 'Co' },
@@ -93,16 +113,21 @@ describe('normalizeSite', () => {
           { id: 'a', name: 'A', status: 'RELEASED' },
           { id: 'b', name: 'B', status: 'paused' },
           { id: 'c', name: 'C', status: 'beta' },
+          { id: 'd', name: 'D', status: 'released' },
+          { id: 'e', name: 'E', status: 'In development' },
+          { id: 'f', name: 'F', status: 'in-dev' },
         ],
       },
       SITE_URL,
     );
     const groups = groupByStatus(site.projects);
-    expect(groups.map((g) => [g.kind, g.label, g.projects.length])).toEqual([
-      ['beta', 'In beta', 1],
-      ['other', 'Other statuses', 2],
+    expect(groups.map((g) => [g.kind, g.label, g.projects.map((p) => p.id).sort().join()])).toEqual([
+      ['released', 'Ready to use', 'a,d'],
+      ['beta', 'In beta', 'c'],
+      ['in_development', 'In development', 'e'],
+      ['other', 'Other statuses', 'b,f'],
     ]);
-    expect(groupByStatus(site.projects.filter((p) => p.id === 'a'))[0].label).toBe('RELEASED');
+    expect(groupByStatus(site.projects.filter((p) => p.id === 'b'))[0].label).toBe('paused');
   });
 
   it('keeps a date that cannot be read as the text it is', () => {

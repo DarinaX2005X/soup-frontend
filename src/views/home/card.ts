@@ -4,15 +4,16 @@
 // Every card is the same object on the same grid: one width and a height that follows its
 // own text. The name is never cut. A summary or audience far longer than a card should hold
 // stops after a few lines, and a "Read all" button under it opens the rest in place
-// (syncClamps), so every word can still be read on the home page.
+// (masonry.ts decides where), so every word can still be read on the home page.
 //
-// A project the company wants to stand out (featured) is the same card raised off the page
-// (.card--featured in the kit). The list puts featured cards first in their group.
+// A project the company puts forward (featured: a field of the data) comes first in its group,
+// takes the whole row, says "Featured" under its status and sets its name and summary larger
+// (.card--featured in the kit). No frame or shadow of its own: an outline means keyboard focus.
 import type { Project } from '../../data';
 import { dataText, h } from '../../dom';
-import { createStatusChip } from '../../kit';
+import { createStatusChip, pixelIcon } from '../../kit';
 import { projectHref } from '../../router';
-import { projectIcon } from './parts';
+import { kitNode, projectIcon } from './parts';
 
 export function projectCard(p: Project, parent: Project | null): HTMLElement {
   const summary = p.summary || p.tagline;
@@ -41,28 +42,41 @@ export function projectCard(p: Project, parent: Project | null): HTMLElement {
         parent &&
           !noteNamesParent &&
           h('p', { class: 'home-card__part t-label t-quiet' }, 'Part of ', parentLink(parent)),
+        p.featured && h('p', { class: 'home-card__featured t-label t-strong' }, kitNode(pixelIcon('star')), 'Featured'),
       ),
     ),
-    summary && dataText('p', summary, { class: 'card__summary home-card__clamp' }),
-    p.audience && h('p', { class: 'card__audience home-card__clamp home-card__clamp--short' }, h('b', {}, 'For '), dataText('span', p.audience)),
-    (p.category || tags.length > 0) &&
-      h(
-        'div',
-        { class: 'card__foot' },
-        p.category && dataText('span', p.category, { class: 'home-card__category t-label t-strong' }),
-        tagList(tags),
-      ),
+    // The text of the card; on a card that spans the row it stands beside the head.
+    (summary || p.audience || p.category || tags.length > 0) &&
+    h(
+      'div',
+      { class: 'home-card__body' },
+      summary && dataText('p', summary, { class: 'card__summary home-card__clamp' }),
+      p.audience && h('p', { class: 'card__audience home-card__clamp home-card__clamp--short' }, h('b', {}, 'For '), dataText('span', p.audience)),
+      (p.category || tags.length > 0) &&
+        h(
+          'div',
+          { class: 'card__foot' },
+          p.category && dataText('span', p.category, { class: 'home-card__category t-label t-strong' }),
+          tagList(tags),
+        ),
+    ),
   );
 }
 
+/** Which clamped texts of a card do not fit their lines. Only reads, so it never forces a layout twice. */
+export function measureClamps(card: HTMLElement): Array<{ text: HTMLElement; over: boolean }> {
+  return [...card.querySelectorAll<HTMLElement>('.home-card__clamp:not(.is-open)')].map((text) => ({
+    text,
+    over: text.scrollHeight > text.clientHeight + 1,
+  }));
+}
+
 /**
- * Puts a "Read all" button under every clamped text in `root` that does not fit its lines,
- * and takes it away again when the text fits (after a resize, for example). Run after the
- * cards are on the page.
+ * Puts a "Read all" button under every clamped text that does not fit its lines, and takes it
+ * away again when the text fits (after a resize, for example). Only writes: measure first.
  */
-export function syncClamps(root: ParentNode): void {
-  for (const text of root.querySelectorAll<HTMLElement>('.home-card__clamp:not(.is-open)')) {
-    const over = text.scrollHeight > text.clientHeight + 1;
+export function applyClamps(measured: Array<{ text: HTMLElement; over: boolean }>): void {
+  for (const { text, over } of measured) {
     const next = text.nextElementSibling;
     const button = next?.classList.contains('home-card__more') ? next : null;
     if (over && !button) text.after(readAll(text));

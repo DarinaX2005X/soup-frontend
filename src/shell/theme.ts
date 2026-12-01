@@ -59,28 +59,33 @@ let target: ThemeChoice = currentChoice();
 function switchTheme(choice: ThemeChoice, from: Element): void {
   const before = shownTheme(target);
   target = choice;
-  // Colour transitions the change starts are finished on the spot, so no surface passes
-  // through an in-between colour. (A rule that turned every transition off and on again made
-  // the slow phone restyle the whole page twice more.)
+  // No colour transition starts with the change, so no surface passes through an in-between
+  // colour: data-theme-swap turns the hover transitions off (shell.css) in the same style
+  // change as the new colours, and is taken away once the new theme is all on screen. (Asking
+  // every animation to finish after the fact made the browser create and then end hundreds
+  // of transitions, the slowest part of the change on a phone.)
   const swap = () => {
+    root.dataset.themeSwap = '';
     applyChoice(choice);
-    if (typeof document.getAnimations !== 'function') return;
-    for (const animation of document.getAnimations()) {
-      if (typeof CSSTransition !== 'undefined' && animation instanceof CSSTransition) animation.finish();
-    }
+  };
+  const settle = () => {
+    // Two frames: the new colours have been painted once without transitions.
+    requestAnimationFrame(() => requestAnimationFrame(() => delete root.dataset.themeSwap));
   };
   if (frontRunning() || !document.startViewTransition || reducedMotion() || shownTheme(choice) === before) {
     cancelFront();
     swap();
+    settle();
     return;
   }
 
   const box = from.getBoundingClientRect();
-  startFront('theme', swap, {
+  const transition = startFront('theme', swap, {
     x: box.left + box.width / 2,
     y: box.top + box.height / 2,
     duration: REVEAL_MS,
   });
+  transition.finished.catch(() => {}).finally(settle);
 }
 
 // ---------- the switch ----------

@@ -33,6 +33,7 @@ export function createHeader(company: Company | null, places: HeaderPlaces | nul
   const element = document.querySelector<HTMLElement>('body > .site-header') ?? h('header', { class: 'site-header' });
   const bar = element.querySelector('.site-header__bar') ?? element.appendChild(h('div', { class: 'container site-header__bar' }));
   const home = company && brandLink(company);
+  if (company?.name) setTabIcon(companyMarkSVG(company.name, { size: 32 }));
   const nav = company && places ? navigation(company, places) : null;
   const end = h('div', { class: 'site-header__end' }, nav, createThemeSwitch());
   if (home) bar.replaceChildren(home, end);
@@ -113,4 +114,12 @@ function goTo(id: string): void {
   const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   target.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
   target.focus({ preventScroll: true });
+}
+
+/** The company's pixel mark as the tab icon, inline (a data: address asks the server for nothing). */
+function setTabIcon(markup: string): void {
+  const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+  if (!link) return;
+  const svg = markup.replace(/\s(class|aria-hidden|focusable)="[^"]*"/g, '');
+  link.href = `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }

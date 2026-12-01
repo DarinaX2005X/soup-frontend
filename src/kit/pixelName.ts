@@ -33,6 +33,8 @@ export interface PixelNameOptions {
   fit?: FitOptions | (() => FitOptions);
   /** Below this font size the name stays plain text. Default 56 (hero), 40 (footer). */
   minPixelSize?: number;
+  /** Size and draw it only when it comes near the screen (a name far down the page). */
+  lazy?: boolean;
 }
 
 export interface PixelName {
@@ -103,25 +105,47 @@ function rand(i: number): number {
  * `maxLines` lines or `maxHeight` tall, never a word wider than the box. Returns the size.
  */
 export function fitName(el: HTMLElement, fit: FitOptions): number {
+  // Every size tried is measured on a hidden copy of the element laid out on its own (absolute,
+  // with layout containment), so trying a size relays out that copy, not the whole page under
+  // the name. The element itself gets the size once, at the end.
+  const box = el.clientWidth;
+  const probe = el.cloneNode(true) as HTMLElement;
+  probe.querySelector(':scope > .pixel-name__canvas')?.remove();
+  probe.removeAttribute('id');
+  probe.setAttribute('aria-hidden', 'true');
+  Object.assign(probe.style, {
+    position: 'absolute',
+    left: '0',
+    top: '0',
+    width: `${box}px`,
+    visibility: 'hidden',
+    pointerEvents: 'none',
+    contain: 'layout style',
+  });
+  (el.parentElement ?? document.body).append(probe);
+  try {
+    const best = fitProbe(probe, box, fit);
+    el.style.fontSize = `${best}px`;
+    return best;
+  } finally {
+    probe.remove();
+  }
+}
+
+function fitProbe(el: HTMLElement, box: number, fit: FitOptions): number {
   if (fit.oneLineFrom && fit.maxLines > 1) {
-    const one = fitName(el, { ...fit, maxLines: 1, oneLineFrom: undefined });
+    const one = fitProbe(el, box, { ...fit, maxLines: 1, oneLineFrom: undefined });
     if (one >= fit.oneLineFrom) return one;
-    return fitName(el, { ...fit, oneLineFrom: undefined });
+    return fitProbe(el, box, { ...fit, oneLineFrom: undefined });
   }
   const cs = getComputedStyle(el);
   const ratio = parseFloat(cs.lineHeight) / parseFloat(cs.fontSize) || 1;
-  const wrap = el.style.overflowWrap;
-  // Our own canvas sticks out of the box on purpose: keep it out of the measure.
-  const canvas = el.querySelector<HTMLElement>(':scope > .pixel-name__canvas');
-  if (canvas) canvas.style.display = 'none';
   el.style.overflowWrap = 'normal';
   el.style.setProperty('word-break', 'normal');
   const range = document.createRange();
-  const box = el.clientWidth;
 
-  // Every new font size costs the browser a layout and new glyphs, so the size is worked out
-  // from one measure at 100 px (the text in one line, and its widest word), then checked once
-  // or twice in the real layout.
+  // The size is worked out from one measure at 100 px (the text in one line, and its widest
+  // word), then checked once or twice in the real layout.
   const REF = 100;
   el.style.fontSize = `${REF}px`;
   el.style.whiteSpace = 'nowrap';
@@ -159,11 +183,7 @@ export function fitName(el: HTMLElement, fit: FitOptions): number {
     return range.getBoundingClientRect().width <= box + 1 && n <= fit.maxLines && (!fit.maxHeight || height <= fit.maxHeight + 1);
   };
   for (let k = 0; k < 8 && best > fit.min && !fits(best); k++) best = Math.max(fit.min, Math.floor(best * 0.94));
-  el.style.overflowWrap = wrap;
-  el.style.removeProperty('word-break');
-  if (canvas) canvas.style.display = '';
   range.detach();
-  el.style.fontSize = `${best}px`;
   return best;
 }
 
@@ -268,7 +288,9 @@ export function attachPixelName(el: HTMLElement, options: PixelNameOptions = {})
     const min = options.minPixelSize ?? (variant === 'hero' ? 56 : 40);
     if (!(fontSize >= min) || !(el.textContent ?? '').trim()) return false;
     cell = Math.round(Math.min(look.maxCell, Math.max(look.minCell, fontSize / look.density)));
-    pad = cell * 10;
+    // The canvas covers exactly the element's own box (its padding leaves the letters room),
+    // so nothing of it lies over the words or buttons around the name.
+    pad = 0;
     radius = Math.min(96, Math.max(40, fontSize * 0.24));
     const box = el.getBoundingClientRect();
     width = Math.ceil(box.width + 2 * pad);
@@ -531,9 +553,15 @@ export function attachPixelName(el: HTMLElement, options: PixelNameOptions = {})
     pointer.on = false;
   };
   const onVisibility = () => play();
+  // In the frame after the change, not in the one that restyles the page (see pixelField).
+  let themeFrame = 0;
   const onTheme = () => {
-    readPalette();
-    draw(performance.now());
+    cancelAnimationFrame(themeFrame);
+    themeFrame = requestAnimationFrame((now) => {
+      if (stopped) return;
+      readPalette();
+      draw(now);
+    });
   };
   const io = new IntersectionObserver((entries) => {
     visible = entries.some((e) => e.isIntersecting);
@@ -596,39 +624,53 @@ export function attachPixelName(el: HTMLElement, options: PixelNameOptions = {})
   const fitNow = () => {
     if (options.fit) fitName(el, typeof options.fit === 'function' ? options.fit() : options.fit);
   };
-  if (el.isConnected) fitNow();
-  else {
+  // Waits until the element is on the page (the screen may still be being built).
+  const connected = new Promise<void>((resolve) => {
+    if (el.isConnected) return resolve();
     let waits = 0;
     const wait = () => {
       if (stopped) return;
-      if (el.isConnected) fitNow();
+      if (el.isConnected) resolve();
       else if (++waits < 240) requestAnimationFrame(wait);
     };
     requestAnimationFrame(wait);
-  }
+  });
+  // A lazy name (the footer's) is sized and drawn only when it comes near the screen.
+  const near = options.lazy
+    ? connected.then(
+        () =>
+          new Promise<void>((resolve) => {
+            const watch = new IntersectionObserver(
+              (entries) => {
+                if (!entries.some((e) => e.isIntersecting)) return;
+                watch.disconnect();
+                resolve();
+              },
+              { rootMargin: '1200px 0px' },
+            );
+            watch.observe(el);
+          }),
+      )
+    : connected;
+  void near.then(() => {
+    if (!stopped) fitNow();
+  });
   const loaded = new Promise<void>((resolve) => {
     const idle = () =>
       typeof window.requestIdleCallback === 'function' ? window.requestIdleCallback(() => resolve(), { timeout: 1200 }) : setTimeout(resolve, 200);
     if (document.readyState === 'complete') idle();
     else window.addEventListener('load', idle, { once: true });
   });
-  void loaded.then(() => document.fonts?.ready).then(() => {
-    const cs = getComputedStyle(el);
-    const load = document.fonts?.load?.(`${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`, el.textContent ?? '') ?? Promise.resolve();
-    return load.catch(() => undefined);
-  }).then(() => {
-    // Not on the page yet (the screen is still being built): try on the next frames.
-    let tries = 0;
-    const go = () => {
-      if (stopped) return;
-      if (!el.isConnected) {
-        if (++tries < 240) requestAnimationFrame(go);
-        return;
-      }
-      start();
-    };
-    go();
-  });
+  void Promise.all([loaded, near])
+    .then(() => document.fonts?.ready)
+    .then(() => {
+      const cs = getComputedStyle(el);
+      const load = document.fonts?.load?.(`${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`, el.textContent ?? '') ?? Promise.resolve();
+      return load.catch(() => undefined);
+    })
+    .then(() => {
+      if (!stopped && el.isConnected) start();
+    });
 
   const api: PixelName = {
     stop() {
@@ -669,9 +711,26 @@ export function createPixelWordmark(name: string): HTMLElement {
   text.dir = 'auto';
   text.textContent = name;
   host.append(text);
+  // The name stands on the ground: a letter that goes below the line (p, g, y) gets the room
+  // it needs above the ground instead of being cut by it.
+  const descent = inkDescent(name);
+  if (descent > 0.12) {
+    text.style.paddingBottom = `${(descent - 0.1).toFixed(3)}em`;
+    text.style.marginBottom = '0';
+  }
   attachPixelName(text, {
     variant: 'footer',
+    lazy: true,
     fit: () => ({ max: 420, min: 32, maxLines: 2, oneLineFrom: 80, maxHeight: Math.max(160, Math.min(420, window.innerHeight * 0.42)) }),
   });
   return host;
+}
+
+/** How far the letters of `text` reach below the line, as a share of the font size. */
+function inkDescent(text: string): number {
+  const ctx = document.createElement('canvas').getContext('2d');
+  if (!ctx) return 0.25;
+  ctx.font = "700 100px Geist, 'Geist Fallback', Arial, sans-serif";
+  const m = ctx.measureText(text);
+  return Number.isFinite(m.actualBoundingBoxDescent) ? m.actualBoundingBoxDescent / 100 : 0.25;
 }

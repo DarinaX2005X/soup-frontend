@@ -44,7 +44,10 @@ export function createInstallBlock(command: string, label = 'Install command'): 
   const block = document.createElement('div');
   block.className = 'install';
   block.setAttribute('role', 'group');
-  block.setAttribute('aria-label', label);
+  // The whole command is in the name and the tooltip too: on a narrow screen only its start is
+  // in view until the line is scrolled.
+  block.setAttribute('aria-label', `${label}: ${command}`);
+  block.title = command;
 
   const prompt = document.createElement('span');
   prompt.className = 'install__prompt';
@@ -54,8 +57,16 @@ export function createInstallBlock(command: string, label = 'Install command'): 
   const code = document.createElement('code');
   code.className = 'install__cmd';
   code.textContent = command;
-  // A long command scrolls inside the block; the keyboard can scroll it too.
+  // A command stays on one line, as it is typed. A long one scrolls inside the block (the
+  // keyboard can scroll it too) and fades at the edge that has more of it.
   code.tabIndex = 0;
+  const edges = () => {
+    const more = code.scrollWidth - code.clientWidth;
+    code.classList.toggle('has-more-end', more > 1 && code.scrollLeft < more - 1);
+    code.classList.toggle('has-more-start', more > 1 && code.scrollLeft > 1);
+  };
+  code.addEventListener('scroll', edges, { passive: true });
+  if (typeof ResizeObserver === 'function') new ResizeObserver(edges).observe(code);
 
   const button = document.createElement('button');
   button.type = 'button';

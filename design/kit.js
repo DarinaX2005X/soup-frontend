@@ -14,6 +14,8 @@ const ICONS = {
   moon: ['..###...', '.##.....', '##......', '##......', '##.....#', '###...##', '.######.', '..####..'],
   // Three sliders: more ways to narrow a list.
   filter: ['.#......', '########', '.#......', '.....#..', '########', '.....#..', '..#.....', '########'],
+  // A star: a project the company puts forward (featured).
+  star: ['...##...', '...##...', '########', '.######.', '..####..', '.######.', '.##..##.', '##....##'],
   // Half light, half dark: the theme follows the system.
   auto: ['..####..', '.###..#.', '####...#', '####...#', '####...#', '####...#', '.###..#.', '..####..'],
 }         ;
@@ -534,7 +536,10 @@ function createInstallBlock(command        , label = 'Install command')         
   const block = document.createElement('div');
   block.className = 'install';
   block.setAttribute('role', 'group');
-  block.setAttribute('aria-label', label);
+  // The whole command is in the name and the tooltip too: on a narrow screen only its start is
+  // in view until the line is scrolled.
+  block.setAttribute('aria-label', `${label}: ${command}`);
+  block.title = command;
 
   const prompt = document.createElement('span');
   prompt.className = 'install__prompt';
@@ -544,8 +549,16 @@ function createInstallBlock(command        , label = 'Install command')         
   const code = document.createElement('code');
   code.className = 'install__cmd';
   code.textContent = command;
-  // A long command scrolls inside the block; the keyboard can scroll it too.
+  // A command stays on one line, as it is typed. A long one scrolls inside the block (the
+  // keyboard can scroll it too) and fades at the edge that has more of it.
   code.tabIndex = 0;
+  const edges = () => {
+    const more = code.scrollWidth - code.clientWidth;
+    code.classList.toggle('has-more-end', more > 1 && code.scrollLeft < more - 1);
+    code.classList.toggle('has-more-start', more > 1 && code.scrollLeft > 1);
+  };
+  code.addEventListener('scroll', edges, { passive: true });
+  if (typeof ResizeObserver === 'function') new ResizeObserver(edges).observe(code);
 
   const button = document.createElement('button');
   button.type = 'button';
@@ -594,6 +607,7 @@ function createInstallBlock(command        , label = 'Install command')         
 // about one project, and drawn on a 12 × 12 grid in the same pixel language as the marks.
 //
 // Letters in the drawings: s status colour, d its shade, w its wash, k ink, c and C cream,
+// f and F a flame in the accent,
 // b, h and x parts that move (a bubble, a block on its way, a blinking cursor), . empty.
 // The archive box sets the weight: a one-pixel outline in the shade, the wash inside and one
 // solid part in the status colour.
@@ -602,21 +616,20 @@ function createInstallBlock(command        , label = 'Install command')         
                                                                                                                      
 
 const PICTURES                                         = {
-  // A switch turned on: ready to use. The knob stands at the "on" end of a lit track, the
-  // "on" mark shows at the other end.
+  // A rocket on its way: launched, ready to use. Its flame flickers.
   released: [
-    '............',
-    '............',
-    '..dddddddd..',
-    '.dssssssssd.',
-    'dsssssccccsd',
-    'dsCsssccccsd',
-    'dsCsssccccsd',
-    'dsssssccccsd',
-    '.dssssssssd.',
-    '..dddddddd..',
-    '............',
-    '............',
+    '.....dd.....',
+    '....dssd....',
+    '....dwwd....',
+    '...dwkkwd...',
+    '...dwkkwd...',
+    '...dwwwwd...',
+    '...dwwwwd...',
+    '..sdwwwwds..',
+    '.ssdwwwwdss.',
+    '.ss.dddd.ss.',
+    '....ffff....',
+    '.....FF.....',
   ],
   // A flask with bubbles rising: being tried out.
   beta: [
@@ -633,20 +646,20 @@ const PICTURES                                         = {
     'dssssssssssd',
     '.dddddddddd.',
   ],
-  // A screen with a line still being written, its cursor blinking: being built.
+  // A striped work barrier with its lamps blinking: still being built.
   in_development: [
     '............',
+    '..x......x..',
+    '..d......d..',
     'dddddddddddd',
-    'dwwwwwwwwwwd',
-    'dwsssswssswd',
-    'dwwwwwwwwwwd',
-    'dwwssswsswwd',
-    'dwwwwwwwwwwd',
-    'dwssxwwwwwwd',
-    'dwwwwwwwwwwd',
+    'dsswwsswwssd',
+    'dswwsswwsswd',
     'dddddddddddd',
-    '....dddd....',
-    '..dddddddd..',
+    '.dd......dd.',
+    '.dd......dd.',
+    '.dd......dd.',
+    'dddd....dddd',
+    '............',
   ],
   // A closed archive box.
   archived: [
@@ -717,6 +730,8 @@ const CLASS                         = {
   k: 'pic__k',
   c: 'pic__c',
   C: 'pic__c',
+  f: 'pic__f',
+  F: 'pic__f pic__blink',
   b: 'pic__s pic__float',
   x: 'pic__s pic__blink',
   h: 'pic__s pic__hover',
@@ -727,11 +742,6 @@ const CLASS                         = {
                                                   
                      
  
-
-/** The drawing of a state picture as rows of letters (see above), e.g. for the pixel field. */
-function statePictureRows(kind             )                    {
-  return PICTURES[kind in PICTURES ? kind : 'other'];
-}
 
 /** SVG markup of a state picture. Decorative: the state is always said in words next to it. */
 function statePictureSVG(kind             , options                 = {})         {
@@ -757,8 +767,7 @@ function statePictureSVG(kind             , options                 = {})       
 // cells; each cell holds one square whose size and colour follow a slow field of light, so
 // light reads as pixels growing and shrinking rather than as a gradient. One world from top
 // to bottom: light comes from the upper left, the first screen ends in a surface of slow
-// waves, the list below holds large pictures of each state made of the same squares, and the
-// footer stands in the dawn.
+// waves, the list below stays a quiet dither, and the footer stands in the dawn.
 //
 // What shapes the field (attributes on the page, re-read by the field itself):
 // - data-field="loud" (the first screen): shafts of light falling from its upper left
@@ -766,11 +775,6 @@ function statePictureSVG(kind             , options                 = {})       
 //   across the whole width, which carries the first screen into the list below it;
 // - data-field="calm" (the text of the first screen): the field fades out around it, so the
 //   text always stands on a clear field;
-// - data-field="picture" with data-picture="<state>" (the head of a group of projects): the
-//   state picture drawn large in squares under the element, assembling pixel by pixel the
-//   first time it comes into view; its moving parts move. Drawn only where the element's CSS
-//   says there is room: --field-picture: below (otherwise nothing, e.g. on phones where the
-//   cards cover that place);
 // - data-field="horizon" (the footer scene): the dawn rising from its bottom line;
 // - data-field="soft" (the footer's pixel name): inside it only the small dim squares of the
 //   field remain, so pixels drawn there over the field stay readable;
@@ -783,6 +787,21 @@ function statePictureSVG(kind             , options                 = {})       
 // frames only. Colours come from --field-1 … --field-4 on the host, so both themes are designed
 // in CSS.
 
+                                    
+                                                                                   
+                       
+                                                                              
+                
+                                                                              
+                     
+ 
+
+                             
+                                              
+               
+                                                                         
+                 
+ 
 
 const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 // Square side for levels 1..4 as a share of the cell.
@@ -797,12 +816,9 @@ const TRAIL_MS = 520; // how long a square lit by the passing pointer takes to f
 const TRAIL_R = 11; // px, reach of one trail point
 const DROP_MS = 1100; // a press: how long its ring travels
 const DROP_R = 260; // px, how far it goes
-const ASSEMBLE_MS = 900; // a state picture assembling when it first comes into view
 const FRAME_MS = 50;
 // What a visitor reads or presses: the pointer ring keeps away from it.
 const CONTENT = 'p, h1, h2, h3, h4, li, dt, dd, a, button, input, label, code, figure, img, svg, .card, .px, .status, .tag, .chip, .install, .field';
-// How strongly each letter of a state picture lights its squares.
-const PICTURE_LEVEL                         = { s: 0.78, k: 0.78, b: 0.78, h: 0.78, x: 0.78, d: 0.62, H: 0.62, c: 0.36, C: 0.36, w: 0.3 };
 
 function hash2(x        , y        , seed        )         {
   let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ seed;
@@ -810,18 +826,58 @@ function hash2(x        , y        , seed        )         {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-function noise(x        , y        , seed        )         {
-  const xi = Math.floor(x);
-  const yi = Math.floor(y);
-  const xf = x - xi;
-  const yf = y - yi;
-  const u = xf * xf * (3 - 2 * xf);
-  const v = yf * yf * (3 - 2 * yf);
-  const a = hash2(xi, yi, seed);
-  const b = hash2(xi + 1, yi, seed);
-  const c = hash2(xi, yi + 1, seed);
-  const d = hash2(xi + 1, yi + 1, seed);
-  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+/**
+ * Value noise (smoothly blended random corners), made cheap for a whole grid at once: the noise is sampled at
+ * x = c·sx + ox, y = r·sy + oy for every column c and row r, so the lattice corners and the
+ * smoothstep weights are worked out once per column, once per row and once per corner, and a
+ * cell only blends four numbers.
+ */
+                   
+                 
+                   
+                 
+                   
+                  
+            
+ 
+
+function lattice(cols        , rows        , sx        , ox        , sy        , oy        , seed        )          {
+  const cx = new Int32Array(cols);
+  const ux = new Float32Array(cols);
+  const cy = new Int32Array(rows);
+  const vy = new Float32Array(rows);
+  const x0 = Math.floor(ox);
+  const y0 = Math.floor(oy);
+  for (let c = 0; c < cols; c++) {
+    const x = c * sx + ox;
+    const xi = Math.floor(x);
+    const f = x - xi;
+    cx[c] = xi - x0;
+    ux[c] = f * f * (3 - 2 * f);
+  }
+  for (let r = 0; r < rows; r++) {
+    const y = r * sy + oy;
+    const yi = Math.floor(y);
+    const f = y - yi;
+    cy[r] = yi - y0;
+    vy[r] = f * f * (3 - 2 * f);
+  }
+  const w = (cols ? cx[cols - 1] : 0) + 2;
+  const hgt = (rows ? cy[rows - 1] : 0) + 2;
+  const h = new Float32Array(w * hgt);
+  for (let j = 0; j < hgt; j++) for (let i = 0; i < w; i++) h[j * w + i] = hash2(x0 + i, y0 + j, seed);
+  return { cx, ux, cy, vy, h, w };
+}
+
+function sample(L         , c        , r        )         {
+  const i = L.cy[r] * L.w + L.cx[c];
+  const a = L.h[i];
+  const b = L.h[i + 1];
+  const d = L.h[i + L.w];
+  const e = L.h[i + L.w + 1];
+  const u = L.ux[c];
+  const v = L.vy[r];
+  return a + (b - a) * u + (d - a) * v + (a - b - d + e) * u * v;
 }
 
 const smooth = (e0        , e1        , x        ) => {
@@ -833,14 +889,6 @@ const smooth = (e0        , e1        , x        ) => {
                
               
                 
-                 
- 
-
-                   
-              
-                          
-                                                                            
-               
                  
  
 
@@ -867,7 +915,6 @@ function startPixelField(host             , options                    = {})    
   let calm            = [];
   let horizon            = [];
   let soft            = [];
-  let pictures            = [];
   let frame = 0;
   let timer = 0;
   let raf = 0;
@@ -893,13 +940,6 @@ function startPixelField(host             , options                    = {})    
     calm = [...scope.querySelectorAll('[data-field="calm"]')];
     horizon = [...scope.querySelectorAll('[data-field="horizon"]')];
     soft = [...scope.querySelectorAll('[data-field="soft"]')];
-    const next            = [];
-    for (const el of scope.querySelectorAll             ('[data-field="picture"]')) {
-      const known = pictures.find((p) => p.el === el);
-      const below = getComputedStyle(el).getPropertyValue('--field-picture').trim() === 'below';
-      next.push({ el, rows: statePictureRows((el.dataset.picture ?? 'other')               ), seen: known?.seen ?? 0, below });
-    }
-    pictures = next;
   }
 
   function resize()       {
@@ -980,24 +1020,6 @@ function startPixelField(host             , options                    = {})    
     const surfaceAt = (b     , x        ) =>
       b.bottom - surfaceDepth * (0.55 + 0.22 * Math.sin(x * 0.0052 + t * 0.42) + 0.14 * Math.sin(x * 0.0131 - t * 0.71) + 0.06 * Math.sin(x * 0.031 + t * 1.3));
 
-    // State pictures: where each one stands, at what scale, and how far it has assembled.
-    const pics                                                                                                          = [];
-    for (const p of pictures) {
-      if (!p.below) continue;
-      const b = boxOf(p.el, origin);
-      const parent = p.el.parentElement ? boxOf(p.el.parentElement, origin) : null;
-      if (!b || !parent) continue;
-      if (parent.bottom < 0 || parent.top > height) continue;
-      const sc = Math.max(1, Math.min(3, Math.floor((b.right - b.left) / (12 * cell))));
-      const c0 = Math.round(b.left / cell);
-      const r0 = Math.ceil(b.bottom / cell) + 2;
-      const clipR = Math.floor(parent.bottom / cell);
-      if (clipR - r0 < 6 * sc) continue;
-      if (!p.seen && r0 * cell < height * 0.92) p.seen = now;
-      const progress = still ? 1 : p.seen ? Math.min(1, (now - p.seen) / ASSEMBLE_MS) : 0;
-      if (progress > 0) pics.push({ rows: p.rows, c0, r0, sc, clipR, progress });
-    }
-
     lensLevel += ((pointer && !overContent ? 1 : 0) - lensLevel) * 0.35;
     if (lensLevel < 0.02) lensLevel = 0;
     const lensOn = pointer !== null && lensLevel > 0 && !still && finePointer.matches;
@@ -1009,6 +1031,26 @@ function startPixelField(host             , options                    = {})    
     const calmFade = Math.min(CALM_FADE, width * 0.12);
     const n1 = t * 0.05;
     const n2 = t * 0.035;
+    // Two layers of noise for the whole grid, and each mass of light as a column part times a
+    // row part (a round glow is exp(−dx²) · exp(−dy²)).
+    const fine = lattice(cols, rows, 0.09, n1, 0.09, scroll * 0.12 - n2, 7);
+    const coarse = lattice(cols, rows, 0.23, -n2, 0.23, n1, 13);
+    const massX = masses.map((m) => {
+      const out = new Float32Array(cols);
+      for (let c = 0; c < cols; c++) {
+        const dx = (c + 0.5) * cell - m.x;
+        out[c] = Math.exp(-(dx * dx) / (2 * m.s * m.s));
+      }
+      return out;
+    });
+    const massY = masses.map((m) => {
+      const out = new Float32Array(rows);
+      for (let r = 0; r < rows; r++) {
+        const dy = (r + 0.5) * cell - m.y;
+        out[r] = Math.exp(-(dy * dy) / (2 * m.s * m.s));
+      }
+      return out;
+    });
     // Shafts of light from the upper left, at about 35 degrees, drifting slowly sideways. The
     // stripes are sin(u) of u = x·sin − y·cos, split into a part per column and a part per row
     // (sin(a − b) = sin a cos b − cos a sin b), so a cell costs a few multiplications; the
@@ -1069,14 +1111,9 @@ function startPixelField(host             , options                    = {})    
         }
 
         let mass = 0;
-        for (const m of masses) {
-          const dx = x - m.x;
-          const dy = y - m.y;
-          const q = (dx * dx + dy * dy) / (2 * m.s * m.s);
-          if (q < 9) mass += Math.exp(-q);
-        }
-        let n = noise(c * 0.09 + n1, r * 0.09 + scroll * 0.12 - n2, 7);
-        n = mass > 0.04 ? n * 0.65 + noise(c * 0.23 - n2, r * 0.23 + n1, 13) * 0.35 : n;
+        for (let k = 0; k < massX.length; k++) mass += massX[k][c] * massY[k][r];
+        let n = sample(fine, c, r);
+        n = mass > 0.04 ? n * 0.65 + sample(coarse, c, r) * 0.35 : n;
         // A halftone gradient: smooth masses, the texture only roughens their edges.
         const m = Math.min(1, mass);
         let v = amp * (0.2 * n * n + m * (0.78 + 0.32 * (n - 0.5)));
@@ -1100,25 +1137,6 @@ function startPixelField(host             , options                    = {})    
             const lip = below < cell * 3 ? Math.exp(-(below * below) / (2 * cell * cell * 0.6)) : 0;
             v = Math.max(v, (0.66 * body + 0.5 * lip) * (0.88 + 0.3 * (n - 0.5)));
           }
-        }
-
-        // Large state pictures, each pixel of the drawing a block of sc × sc squares.
-        for (const p of pics) {
-          if (r >= p.clipR || r < p.r0 || c < p.c0) continue;
-          const gx = Math.floor((c - p.c0) / p.sc);
-          const gy = Math.floor((r - p.r0) / p.sc);
-          if (gx > 11 || gy > 11) continue;
-          let ch = p.rows[gy][gx];
-          // Moving parts: bubbles rise a pixel, a cursor blinks.
-          if (!still && Math.floor(t / 0.8) % 2 === 1) {
-            if (gy < 11 && p.rows[gy + 1][gx] === 'b') ch = 'b';
-            else if (ch === 'b') ch = '.';
-          }
-          if (!still && ch === 'x' && Math.floor(t / 0.55) % 2 === 1) ch = 'w';
-          const lv = PICTURE_LEVEL[ch];
-          if (!lv) continue;
-          if (p.progress < 1 && BAYER4[((gy & 3) << 2) | (gx & 3)] > p.progress) continue;
-          v = Math.max(v, lv * (0.92 + 0.16 * (n - 0.5)));
         }
 
         // A horizon (the footer scene): the dawn, a glow of squares rising from its bottom
@@ -1261,11 +1279,15 @@ function startPixelField(host             , options                    = {})    
       render(now);
     });
   };
-  // Redrawn at once, not on the next frame of the loop: a theme change captures the page right
-  // after it, and the field must already be in the new colours then.
+  // Redrawn in the next frame, not in the one that restyles the page: a theme change grows
+  // from its button, so the first frame of it shows almost nothing of the new page yet.
+  let themeFrame = 0;
   const onTheme = () => {
-    readPalette();
-    if (width) render(performance.now());
+    cancelAnimationFrame(themeFrame);
+    themeFrame = requestAnimationFrame((now) => {
+      readPalette();
+      if (width && !stopped) render(now);
+    });
   };
   const io = new IntersectionObserver((entries) => {
     visible = entries.some((e) => e.isIntersecting);
@@ -1361,6 +1383,8 @@ function startPixelField(host             , options                    = {})    
                                         
                                                                                         
                         
+                                                                                        
+                 
  
 
                             
@@ -1431,25 +1455,47 @@ function rand(i        )         {
  * `maxLines` lines or `maxHeight` tall, never a word wider than the box. Returns the size.
  */
 function fitName(el             , fit            )         {
+  // Every size tried is measured on a hidden copy of the element laid out on its own (absolute,
+  // with layout containment), so trying a size relays out that copy, not the whole page under
+  // the name. The element itself gets the size once, at the end.
+  const box = el.clientWidth;
+  const probe = el.cloneNode(true)               ;
+  probe.querySelector(':scope > .pixel-name__canvas')?.remove();
+  probe.removeAttribute('id');
+  probe.setAttribute('aria-hidden', 'true');
+  Object.assign(probe.style, {
+    position: 'absolute',
+    left: '0',
+    top: '0',
+    width: `${box}px`,
+    visibility: 'hidden',
+    pointerEvents: 'none',
+    contain: 'layout style',
+  });
+  (el.parentElement ?? document.body).append(probe);
+  try {
+    const best = fitProbe(probe, box, fit);
+    el.style.fontSize = `${best}px`;
+    return best;
+  } finally {
+    probe.remove();
+  }
+}
+
+function fitProbe(el             , box        , fit            )         {
   if (fit.oneLineFrom && fit.maxLines > 1) {
-    const one = fitName(el, { ...fit, maxLines: 1, oneLineFrom: undefined });
+    const one = fitProbe(el, box, { ...fit, maxLines: 1, oneLineFrom: undefined });
     if (one >= fit.oneLineFrom) return one;
-    return fitName(el, { ...fit, oneLineFrom: undefined });
+    return fitProbe(el, box, { ...fit, oneLineFrom: undefined });
   }
   const cs = getComputedStyle(el);
   const ratio = parseFloat(cs.lineHeight) / parseFloat(cs.fontSize) || 1;
-  const wrap = el.style.overflowWrap;
-  // Our own canvas sticks out of the box on purpose: keep it out of the measure.
-  const canvas = el.querySelector             (':scope > .pixel-name__canvas');
-  if (canvas) canvas.style.display = 'none';
   el.style.overflowWrap = 'normal';
   el.style.setProperty('word-break', 'normal');
   const range = document.createRange();
-  const box = el.clientWidth;
 
-  // Every new font size costs the browser a layout and new glyphs, so the size is worked out
-  // from one measure at 100 px (the text in one line, and its widest word), then checked once
-  // or twice in the real layout.
+  // The size is worked out from one measure at 100 px (the text in one line, and its widest
+  // word), then checked once or twice in the real layout.
   const REF = 100;
   el.style.fontSize = `${REF}px`;
   el.style.whiteSpace = 'nowrap';
@@ -1487,11 +1533,7 @@ function fitName(el             , fit            )         {
     return range.getBoundingClientRect().width <= box + 1 && n <= fit.maxLines && (!fit.maxHeight || height <= fit.maxHeight + 1);
   };
   for (let k = 0; k < 8 && best > fit.min && !fits(best); k++) best = Math.max(fit.min, Math.floor(best * 0.94));
-  el.style.overflowWrap = wrap;
-  el.style.removeProperty('word-break');
-  if (canvas) canvas.style.display = '';
   range.detach();
-  el.style.fontSize = `${best}px`;
   return best;
 }
 
@@ -1596,7 +1638,9 @@ function attachPixelName(el             , options                   = {})       
     const min = options.minPixelSize ?? (variant === 'hero' ? 56 : 40);
     if (!(fontSize >= min) || !(el.textContent ?? '').trim()) return false;
     cell = Math.round(Math.min(look.maxCell, Math.max(look.minCell, fontSize / look.density)));
-    pad = cell * 10;
+    // The canvas covers exactly the element's own box (its padding leaves the letters room),
+    // so nothing of it lies over the words or buttons around the name.
+    pad = 0;
     radius = Math.min(96, Math.max(40, fontSize * 0.24));
     const box = el.getBoundingClientRect();
     width = Math.ceil(box.width + 2 * pad);
@@ -1859,9 +1903,15 @@ function attachPixelName(el             , options                   = {})       
     pointer.on = false;
   };
   const onVisibility = () => play();
+  // In the frame after the change, not in the one that restyles the page (see pixelField).
+  let themeFrame = 0;
   const onTheme = () => {
-    readPalette();
-    draw(performance.now());
+    cancelAnimationFrame(themeFrame);
+    themeFrame = requestAnimationFrame((now) => {
+      if (stopped) return;
+      readPalette();
+      draw(now);
+    });
   };
   const io = new IntersectionObserver((entries) => {
     visible = entries.some((e) => e.isIntersecting);
@@ -1924,39 +1974,53 @@ function attachPixelName(el             , options                   = {})       
   const fitNow = () => {
     if (options.fit) fitName(el, typeof options.fit === 'function' ? options.fit() : options.fit);
   };
-  if (el.isConnected) fitNow();
-  else {
+  // Waits until the element is on the page (the screen may still be being built).
+  const connected = new Promise      ((resolve) => {
+    if (el.isConnected) return resolve();
     let waits = 0;
     const wait = () => {
       if (stopped) return;
-      if (el.isConnected) fitNow();
+      if (el.isConnected) resolve();
       else if (++waits < 240) requestAnimationFrame(wait);
     };
     requestAnimationFrame(wait);
-  }
+  });
+  // A lazy name (the footer's) is sized and drawn only when it comes near the screen.
+  const near = options.lazy
+    ? connected.then(
+        () =>
+          new Promise      ((resolve) => {
+            const watch = new IntersectionObserver(
+              (entries) => {
+                if (!entries.some((e) => e.isIntersecting)) return;
+                watch.disconnect();
+                resolve();
+              },
+              { rootMargin: '1200px 0px' },
+            );
+            watch.observe(el);
+          }),
+      )
+    : connected;
+  void near.then(() => {
+    if (!stopped) fitNow();
+  });
   const loaded = new Promise      ((resolve) => {
     const idle = () =>
       typeof window.requestIdleCallback === 'function' ? window.requestIdleCallback(() => resolve(), { timeout: 1200 }) : setTimeout(resolve, 200);
     if (document.readyState === 'complete') idle();
     else window.addEventListener('load', idle, { once: true });
   });
-  void loaded.then(() => document.fonts?.ready).then(() => {
-    const cs = getComputedStyle(el);
-    const load = document.fonts?.load?.(`${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`, el.textContent ?? '') ?? Promise.resolve();
-    return load.catch(() => undefined);
-  }).then(() => {
-    // Not on the page yet (the screen is still being built): try on the next frames.
-    let tries = 0;
-    const go = () => {
-      if (stopped) return;
-      if (!el.isConnected) {
-        if (++tries < 240) requestAnimationFrame(go);
-        return;
-      }
-      start();
-    };
-    go();
-  });
+  void Promise.all([loaded, near])
+    .then(() => document.fonts?.ready)
+    .then(() => {
+      const cs = getComputedStyle(el);
+      const load = document.fonts?.load?.(`${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`, el.textContent ?? '') ?? Promise.resolve();
+      return load.catch(() => undefined);
+    })
+    .then(() => {
+      if (!stopped && el.isConnected) start();
+    });
 
   const api            = {
     stop() {
@@ -1997,11 +2061,28 @@ function createPixelWordmark(name        )              {
   text.dir = 'auto';
   text.textContent = name;
   host.append(text);
+  // The name stands on the ground: a letter that goes below the line (p, g, y) gets the room
+  // it needs above the ground instead of being cut by it.
+  const descent = inkDescent(name);
+  if (descent > 0.12) {
+    text.style.paddingBottom = `${(descent - 0.1).toFixed(3)}em`;
+    text.style.marginBottom = '0';
+  }
   attachPixelName(text, {
     variant: 'footer',
+    lazy: true,
     fit: () => ({ max: 420, min: 32, maxLines: 2, oneLineFrom: 80, maxHeight: Math.max(160, Math.min(420, window.innerHeight * 0.42)) }),
   });
   return host;
+}
+
+/** How far the letters of `text` reach below the line, as a share of the font size. */
+function inkDescent(text        )         {
+  const ctx = document.createElement('canvas').getContext('2d');
+  if (!ctx) return 0.25;
+  ctx.font = "700 100px Geist, 'Geist Fallback', Arial, sans-serif";
+  const m = ctx.measureText(text);
+  return Number.isFinite(m.actualBoundingBoxDescent) ? m.actualBoundingBoxDescent / 100 : 0.25;
 }
 
 // The pointer lights what it passes over. On a card, a control or a link tile the edge
@@ -2183,20 +2264,36 @@ const LINK_ICONS = {
     '############',
     '............',
   ],
-  // The cat in a circle, cut out of the disc as on the real mark.
+  // The cat cut out of a disc, as on the real mark: two ears, the head, the body down to the
+  // edge and the tail curling up on the left.
   github: [
     '...######...',
-    '.##########.',
-    '##.######.##',
-    '##..####..##',
-    '##........##',
+    '..########..',
+    '.##.####.##.',
+    '###..##..###',
+    '###......###',
     '##........##',
     '##........##',
     '###......###',
-    '.#.#....###.',
+    '#..##...####',
     '.##.....###.',
-    '.###....###.',
+    '..##....##..',
     '...#....#...',
+  ],
+  // A "P" cut out of a disc.
+  producthunt: [
+    '...######...',
+    '.##########.',
+    '.##########.',
+    '###.....####',
+    '###.###..###',
+    '###.####.###',
+    '###.###..###',
+    '###.....####',
+    '###.########',
+    '.##.#######.',
+    '.##########.',
+    '...######...',
   ],
   discord: [
     '............',
@@ -2322,6 +2419,7 @@ const HOSTS                                = [
   [/(^|\.)(youtube\.com|youtu\.be)$/, 'youtube'],
   [/(^|\.)linkedin\.com$/, 'linkedin'],
   [/(^|\.)(x\.com|twitter\.com)$/, 'x'],
+  [/(^|\.)producthunt\.com$/, 'producthunt'],
 ];
 
 const KINDS                               = {
@@ -2392,7 +2490,10 @@ function linkTile                       (anchor   , options                  = {
   const name = document.createElement('span');
   name.className = 'link-tile__label';
   name.dir = 'auto';
-  name.textContent = label;
+  // An address breaks only after its @, never inside the name or the domain.
+  const at = /^\S+@\S+$/.test(label) ? label.indexOf('@') + 1 : 0;
+  if (at) name.append(label.slice(0, at), document.createElement('wbr'), label.slice(at));
+  else name.textContent = label;
   text.append(name);
   if (options.note) {
     const note = document.createElement('span');
@@ -2500,5 +2601,5 @@ function createFooterScene(options                    )              {
   return scene;
 }
 
-window.Kit = { pixelIcon, projectMarkSVG, createProjectMark, companyMarkSVG, emptyMarkSVG, markSpec, PIGMENTS, pixelNumberSVG, createStatusChip, createInstallBlock, pixelBurst, statePictureSVG, statePictureRows, startPixelField, attachPixelName, createPixelWordmark, fitName, heroFit, startPointerLight, linkIconName, linkIconSVG, linkTile, createFooterScene };
+window.Kit = { pixelIcon, projectMarkSVG, createProjectMark, companyMarkSVG, emptyMarkSVG, markSpec, PIGMENTS, pixelNumberSVG, createStatusChip, createInstallBlock, pixelBurst, statePictureSVG, startPixelField, attachPixelName, createPixelWordmark, fitName, heroFit, startPointerLight, linkIconName, linkIconSVG, linkTile, createFooterScene };
 })();

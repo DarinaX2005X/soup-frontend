@@ -46,6 +46,15 @@
     transform var(--t-press) var(--ease-out);
 }
 
+/* Plates nobody hovers keep their colours without transitions: fewer to restyle when the
+   theme changes. */
+.status,
+.tag,
+.menu,
+.fact__value {
+  transition: none;
+}
+
 /* A plain plate without an edge: three layers are enough (cheaper to restyle and paint). */
 .btn:not(.btn--secondary),
 .status,
@@ -172,17 +181,20 @@
   height: 24px;
 }
 
-/* ---------- Text link: pixel dotted underline that closes on hover ---------- */
+/* ---------- Text link: accent ink on a solid 2 px line that fills in under the pointer ----------
+   One look for every link inside text: the words in the accent ink, a quiet solid line under
+   them (never dotted or wavy, which read as a spelling mark), full accent under the pointer. */
 
 .link {
-  color: inherit;
+  color: var(--accent-ink);
+  font-weight: var(--w-strong);
   text-decoration: none;
-  background: linear-gradient(90deg, var(--accent) 50%, transparent 0) left bottom / 4px 2px repeat-x;
+  background: linear-gradient(var(--link-line) 0 0) left bottom / 100% 2px no-repeat;
   padding-bottom: 2px;
   transition: color var(--t-hover) var(--ease-out);
 }
 .link:hover {
-  color: var(--accent-ink);
+  color: var(--accent-hover);
   background-image: linear-gradient(var(--accent) 0 0);
 }
 .link:active {
@@ -512,13 +524,17 @@
   margin-top: auto;
 }
 
-/* Featured: the same card, raised off the page. One rule: its edge takes the accent and it
-   throws the hard pixel shadow of the site's pixel things (light from above left), so it reads
-   as the one to look at first. The shadow follows the stepped outline (drop-shadow). */
-.card--featured {
-  --b: 2px;
-  --edge: var(--accent);
-  filter: drop-shadow(var(--s-1) var(--s-1) 0 var(--accent-shadow));
+/* Featured (a project the company puts forward): the same card and material, its name in the
+   heading role and its summary in the lead role. No frame or shadow of its own, so an outline
+   always means keyboard focus. The screen adds the word "Featured" and gives it the row. */
+.card--featured .card__name {
+  font-size: var(--heading-size);
+  line-height: var(--heading-lh);
+  letter-spacing: var(--heading-track);
+}
+.card--featured .card__summary {
+  font-size: var(--lead-size);
+  line-height: var(--lead-lh);
 }
 
 /* ---------- Tags ---------- */
@@ -542,8 +558,8 @@
 .chip {
   --n: var(--notch-s);
   --b: var(--border);
-  --fill: var(--surface);
-  --edge: var(--line);
+  --fill: var(--card);
+  --edge: var(--card-edge);
   display: inline-flex;
   align-items: center;
   gap: var(--s-2);
@@ -661,7 +677,7 @@
 .field {
   --n: var(--notch-m);
   --b: var(--border);
-  --fill: var(--surface);
+  --fill: var(--card);
   --edge: var(--edge-strong);
   display: flex;
   align-items: center;
@@ -732,8 +748,9 @@
   line-height: var(--code-lh);
   user-select: none;
 }
-/* A command is never broken inside a word: it stays on one line and scrolls sideways
-   inside the block when it is longer than the block. */
+/* A command stays on one line, as it is typed, and scrolls sideways inside the block when it
+   is longer than the block; the edge that hides more of it fades out (installBlock.ts sets
+   has-more-start / has-more-end), so a cut command never looks finished. */
 .install__cmd {
   flex: 1;
   min-width: 0;
@@ -747,6 +764,18 @@
   scrollbar-color: var(--edge-strong) transparent;
   direction: ltr;
   text-align: left;
+}
+.install__cmd.has-more-end {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+}
+.install__cmd.has-more-start {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 40px);
+  mask-image: linear-gradient(to right, transparent, #000 40px);
+}
+.install__cmd.has-more-start.has-more-end {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
 }
 .install__cmd:focus-visible {
   outline: 2px solid var(--focus);
@@ -830,6 +859,9 @@
 .link-tiles > li {
   display: flex;
   min-width: 0;
+}
+.link-tiles > li.link-tiles__wide {
+  grid-column: 1 / -1;
 }
 .link-tile {
   --n: var(--notch-m);
@@ -987,23 +1019,6 @@
 .install__icon {
   display: inline-flex;
 }
-/* On a phone the command gets the room; the button keeps its icon and its name for
-   screen readers. */
-@media (max-width: 479px) {
-  .install__label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
-  .install .btn {
-    width: var(--control-h);
-    padding: 0;
-  }
-}
-
 /* ---------- Focus ring in the shape of the pixel corner ----------
    A square outline around a stepped shape reads as a mistake, so stepped
    controls draw their ring as the same staircase, one gap away from the edge.
@@ -1024,8 +1039,8 @@
   .px__link:focus-visible {
     outline: none;
   }
-  :is(.px, .btn, .chip, .tag, .card, .field, .install, .link-tile):focus-visible::before,
-  :is(.px, .card):has(:is(.card__link, .px__link):focus-visible)::before {
+  /* One selector (the :has() part inside a forgiving :is()), so the long outline is written once. */
+  :is(:is(.px, .btn, .chip, .tag, .card, .field, .install, .link-tile):focus-visible, :is(.px, .card):has(:is(.card__link, .px__link):focus-visible))::before {
     --ring-w: 2px;
     content: "";
     position: absolute;
@@ -1202,6 +1217,9 @@
 .pic__c {
   fill: var(--pigment-sprite);
 }
+.pic__f {
+  fill: var(--accent);
+}
 @media (prefers-reduced-motion: no-preference) {
   /* Bubbles rise, a block hovers before it lands: one pixel at a time. */
   .pic__float {
@@ -1263,10 +1281,20 @@
   right: max(var(--page-x), calc((100% - var(--content-max)) / 2));
 }
 /* With the company's name: the scene grows to hold it, the name stands on the ground behind
-   the walkers, its descenders sunk into the ground. */
+   the walkers (footerScene.ts gives letters below the line their room above the ground). Below
+   1200 px (phones and tablets) the walkers go on their own lane under the name, so none of them
+   ever stands over a letter. */
 .walk--named {
   height: auto;
-  padding-top: var(--s-9);
+  padding-top: var(--s-4);
+}
+@media (max-width: 1199px) {
+  .walk--named .walk__track {
+    position: relative;
+    inset: auto;
+    height: 64px;
+    margin-bottom: 12px;
+  }
 }
 .walk__name {
   position: relative;
@@ -1284,6 +1312,7 @@
   letter-spacing: -0.05em;
   text-align: center;
   text-wrap: balance;
+  padding-top: 0.08em;
   margin-bottom: -0.06em;
 }
 .walk--named .walk__track {

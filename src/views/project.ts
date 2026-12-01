@@ -218,19 +218,35 @@ function details(site: Site, p: Project, picture: HTMLElement | null): HTMLEleme
   return section;
 }
 
-/** The way on: back to every project, or straight to the next one. */
+/**
+ * The way on: back to every project (a tile as tall as the card beside it, so neither column is
+ * left half empty), or straight to the next one.
+ */
 function pageEnd(site: Site, p: Project): HTMLElement {
   const count = site.projects.length;
   const next = count > 1 ? site.projects[(site.projects.indexOf(p) + 1) % count] : null;
+  const company = site.company.name;
   return h(
     'nav',
-    { class: 'pp-end', 'aria-label': 'More projects' },
+    { class: `pp-end${next ? '' : ' pp-end--single'}`, 'aria-label': 'More projects' },
     // Back on the left, where its arrow points; the next project on the right, ahead.
     h(
       'div',
       { class: 'pp-end__all' },
-      h('p', { class: 't-label t-strong t-quiet' }, 'More from ', dataText('span', site.company.name)),
-      asReturnLink(h('a', { class: 'btn btn--secondary' }, icon('back'), count > 1 ? `All ${count} projects` : 'All projects')),
+      h('p', { class: 't-label t-strong t-quiet' }, company ? ['More from ', dataText('span', company)] : 'More projects'),
+      asReturnLink(
+        h(
+          'a',
+          { class: 'pp-end__back px tile' },
+          h('span', { class: 'link-tile__icon' }, icon('back')),
+          h(
+            'span',
+            { class: 'pp-end__text' },
+            h('span', { class: 't-subheading' }, count > 1 ? `All ${count} projects` : 'All projects'),
+            h('span', { class: 't-label t-quiet' }, 'Back to the list, as you left it'),
+          ),
+        ),
+      ),
     ),
     next &&
       h(

@@ -18,25 +18,38 @@ import {
   type Site,
   type StatusGroup,
 } from '../../data';
-import { dataText, h } from '../../dom';
+import { dataText, h, nextFrame } from '../../dom';
 import { emptyMarkSVG, pixelIcon, statePictureSVG } from '../../kit';
 import { homeHref, parseHash } from '../../router';
-import { projectCard, syncClamps } from './card';
+import { projectCard } from './card';
 import { groupHead } from './groupHead';
 import { masonry } from './masonry';
-import { kitNode, projectCount } from './parts';
+import { kitNode, prefersLessMotion, projectCount } from './parts';
 
 type Filter = Required<ProjectFilter>;
 const NO_FILTER: Filter = { query: '', status: '', category: '', tag: '' };
+
+const PLACEHOLDER = { long: 'Search by name, task or tag', short: 'Name, task or tag' };
 
 // Search and filters help from a handful of projects up; for two or three they are noise.
 const TOOLS_FROM = 4;
 
 export interface ProjectList {
   section: HTMLElement;
+  /** Settles when every card of the first drawing is on the page. */
+  ready: Promise<void>;
 }
 
-export function renderProjectList(site: Site): ProjectList {
+export interface ListOptions {
+  /**
+   * Builds the cards a few at a time over the first frames instead of in one go. For the first
+   * screen of a visit: the list is below the fold, and the name and the words of the first
+   * screen get the first frame to themselves, so a slow phone never stalls on forty cards.
+   */
+  progressive?: boolean;
+}
+
+export function renderProjectList(site: Site, listOptions: ListOptions = {}): ProjectList {
   const { projects } = site;
   const byId = new Map(projects.map((p) => [p.id, p]));
   const options = filterOptions(projects);
@@ -54,11 +67,16 @@ export function renderProjectList(site: Site): ProjectList {
     class: 'field__input',
     type: 'search',
     id: 'home-search',
-    placeholder: 'Search by name, task or tag',
+    placeholder: PLACEHOLDER.long,
     autocomplete: 'off',
     enterkeyhint: 'search',
   });
   search.value = filter.query;
+  // On a phone the field is narrow: the same hint, shorter, so it is never cut.
+  const narrow = matchMedia('(max-width: 559px)');
+  const fitPlaceholder = () => (search.placeholder = narrow.matches ? PLACEHOLDER.short : PLACEHOLDER.long);
+  fitPlaceholder();
+  narrow.addEventListener('change', fitPlaceholder);
   const clearSearch = h(
     'button',
     { class: 'btn btn--quiet btn--icon', type: 'button', 'aria-label': 'Clear search' },
@@ -90,6 +108,9 @@ export function renderProjectList(site: Site): ProjectList {
     // A choice between fewer than two values filters nothing.
     .filter((facet) => facet.chips.length > 1);
 
+  // On a phone the panel is taller than the screen: its last line says how many projects the
+  // choice shows and takes the visitor to them.
+  const showResults = h('button', { class: 'btn btn--primary home-panel__show', type: 'button' });
   const panel = h(
     'div',
     { class: 'px home-panel', id: 'home-filters', hidden: true },
@@ -101,6 +122,7 @@ export function renderProjectList(site: Site): ProjectList {
         h('div', { class: 'cluster' }, facet.chips),
       ),
     ),
+    h('div', { class: 'home-panel__end' }, showResults),
   );
   const moreCount = h('span', { class: 'chip__count' });
   const more = h(
@@ -115,6 +137,11 @@ export function renderProjectList(site: Site): ProjectList {
     more.setAttribute('aria-expanded', String(open));
   };
   more.addEventListener('click', () => openPanel(Boolean(panel.hidden)));
+  showResults.addEventListener('click', () => {
+    openPanel(false);
+    showingLine.scrollIntoView({ behavior: prefersLessMotion() ? 'auto' : 'smooth', block: 'start' });
+    more.focus({ preventScroll: true });
+  });
   panel.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
     openPanel(false);
@@ -148,12 +175,7 @@ export function renderProjectList(site: Site): ProjectList {
           ),
           facets.length > 0 && more,
         ),
-        options.statuses.length > 1 &&
-          h(
-            'div',
-            { class: 'home-tools__chips' },
-            h('div', { class: 'home-tools__row', role: 'group', 'aria-label': 'Filter by readiness' }, statusChips),
-          ),
+        options.statuses.length > 1 && chipLine(statusChips),
         facets.length > 0 && panel,
       )
     : null;
@@ -166,8 +188,13 @@ export function renderProjectList(site: Site): ProjectList {
     update();
   }
 
-  function update(): void {
+  function update(): Promise<void> {
     search.value = filter.query;
+  // On a phone the field is narrow: the same hint, shorter, so it is never cut.
+  const narrow = matchMedia('(max-width: 559px)');
+  const fitPlaceholder = () => (search.placeholder = narrow.matches ? PLACEHOLDER.short : PLACEHOLDER.long);
+  fitPlaceholder();
+  narrow.addEventListener('change', fitPlaceholder);
     clearSearch.hidden = filter.query === '';
     for (const button of statusChips) button.setAttribute('aria-pressed', String(button.dataset.value === filter.status));
     for (const facet of facets) {
@@ -179,6 +206,21 @@ export function renderProjectList(site: Site): ProjectList {
 
     const shown = filterProjects(projects, filter);
     const filtered = isFiltered(filter);
+    // Each chip counts what pressing it would show with the other choices kept, so a search
+    // that finds nothing shows zeros, not the totals.
+    const counts = (name: 'status' | 'category' | 'tag') => filterOptions(filterProjects(projects, { ...filter, [name]: '' }));
+    const byStatus = counts('status');
+    const withoutStatus = byStatus.statuses.reduce((sum, o) => sum + o.count, 0);
+    for (const button of statusChips) {
+      const value = button.dataset.value ?? '';
+      setCount(button, value ? (byStatus.statuses.find((o) => o.value === value)?.count ?? 0) : withoutStatus);
+    }
+    for (const facet of facets) {
+      const list = counts(facet.name)[facet.name === 'category' ? 'categories' : 'tags'];
+      for (const button of facet.chips) setCount(button, list.find((o) => o.value === button.dataset.value)?.count ?? 0);
+    }
+    showResults.textContent = shown.length === 0 ? 'No projects to show' : `Show ${projectCount(shown.length)}`;
+    showResults.toggleAttribute('disabled', shown.length === 0);
     // Unfiltered, the pressed "All" chip already says that everything is shown; the line
     // speaks only when a filter hides something, and names what is chosen.
     showing.textContent = filtered ? `Showing ${shown.length} of ${projectCount(projects.length)}. ${describe(filter, options)}`.trim() : '';
@@ -201,24 +243,53 @@ export function renderProjectList(site: Site): ProjectList {
         ),
       );
     } else {
-      results.replaceChildren(...groupByStatus(shown).map((group, index) => groupSection(group, index, byId)));
-      requestAnimationFrame(() => syncClamps(results));
+      return showGroups(groupByStatus(shown), progressive);
+    }
+    building++;
+    return Promise.resolve();
+  }
+
+  // The groups with their cards. Progressively: the heads at once, the cards a few per frame,
+  // in reading order; a newer update ends an older build.
+  let building = 0;
+  async function showGroups(groups: StatusGroup[], slowly: boolean): Promise<void> {
+    const token = ++building;
+    const parts = groups.map((group, index) => groupSection(group, index, byId));
+    if (!slowly) {
+      for (const part of parts) part.fill(part.items);
+      results.replaceChildren(...parts.map((part) => part.section));
+      for (const part of parts) bar?.watch(part.section);
+      return;
+    }
+    results.replaceChildren();
+    // Each frame takes cards while it has time: a card is laid out as soon as it is added, and
+    // the frame stops after FRAME_BUDGET ms (at least one card), so a card in a rare script or
+    // with a huge text costs one frame, not a frame with five others.
+    let start = 0;
+    for (const part of parts) {
+      for (let at = 0; at < part.items.length; at++) {
+        if (!start || performance.now() - start > FRAME_BUDGET) {
+          await nextFrame();
+          if (token !== building) return;
+          start = performance.now();
+        }
+        if (at === 0) {
+          results.append(part.section);
+          bar?.watch(part.section);
+        }
+        part.fill([part.items[at]]);
+        void results.offsetHeight;
+      }
     }
   }
 
-  // Text that fits its lines depends on the width and on the font being loaded.
-  let resizeTimer = 0;
-  const onResize = () => {
-    if (!results.isConnected) return removeEventListener('resize', onResize);
-    clearTimeout(resizeTimer);
-    resizeTimer = window.setTimeout(() => syncClamps(results), 150);
-  };
-  addEventListener('resize', onResize);
-  void document.fonts?.ready.then(() => syncClamps(results));
-
   // A category or tag chosen in an earlier visit shows where it was chosen.
   if (filter.category || filter.tag) openPanel(true);
-  update();
+  let progressive = Boolean(listOptions.progressive);
+  const ready = update();
+  progressive = false;
+
+  const bar = showTools ? listBar(tools!, search, results) : null;
 
   const section = h(
     'section',
@@ -232,24 +303,113 @@ export function renderProjectList(site: Site): ProjectList {
     ),
     tools,
     showTools && showingLine,
+    bar?.element,
     results,
   );
-  return { section };
+  return { section, ready };
 }
 
-function groupSection(group: StatusGroup, index: number, byId: Map<string, Project>): HTMLElement {
+// Time a frame of a progressive first drawing may spend adding cards, in ms.
+const FRAME_BUDGET = 10;
+
+/** A group's section with its head; its cards go in with fill(), all at once or a few at a time. */
+function groupSection(group: StatusGroup, index: number, byId: Map<string, Project>) {
   const id = `home-group-${index}`;
-  const cards = h('ul', { class: 'grid home-cards' }, cardItems(group.projects, byId));
-  masonry(cards);
-  return h('section', { class: 'home-group', 'aria-labelledby': id, 'data-key': group.key }, groupHead(group, id), cards);
+  const cards = h('ul', { class: 'grid home-cards' });
+  const section = h('section', { class: 'home-group', 'aria-labelledby': id, 'data-key': group.key }, groupHead(group, id), cards);
+  const parentOf = (p: Project) => (p.parentId ? byId.get(p.parentId) ?? null : null);
+  return {
+    section,
+    items: cardOrder(group.projects),
+    fill(projects: Project[]) {
+      cards.append(...projects.map((p) => h('li', p.featured ? { class: 'is-featured' } : {}, projectCard(p, parentOf(p)))));
+      masonry(cards);
+    },
+  };
 }
 
 /** Featured projects first, then the others with each child right after its parent. */
-function cardItems(projects: Project[], byId: Map<string, Project>): HTMLElement[] {
-  const featured = projects.filter((p) => p.featured);
-  const rest = nestChildren(projects.filter((p) => !p.featured));
-  const parentOf = (p: Project) => (p.parentId ? byId.get(p.parentId) ?? null : null);
-  return [...featured, ...rest].map((p) => h('li', {}, projectCard(p, parentOf(p))));
+function cardOrder(projects: Project[]): Project[] {
+  return [...projects.filter((p) => p.featured), ...nestChildren(projects.filter((p) => !p.featured))];
+}
+
+/** The readiness chips in one line; on a phone it scrolls sideways and fades where more chips wait. */
+function chipLine(chips: HTMLElement[]): HTMLElement {
+  const line = h('div', { class: 'home-tools__chips' }, h('div', { class: 'home-tools__row', role: 'group', 'aria-label': 'Filter by readiness' }, chips));
+  const edges = () => {
+    const more = line.scrollWidth - line.clientWidth;
+    line.classList.toggle('has-more-end', more > 1 && line.scrollLeft < more - 1);
+    line.classList.toggle('has-more-start', more > 1 && line.scrollLeft > 1);
+  };
+  line.addEventListener('scroll', edges, { passive: true });
+  if (typeof ResizeObserver === 'function') new ResizeObserver(edges).observe(line);
+  return line;
+}
+
+/**
+ * A slim bar that stays at the top of the window while the list scrolls by, once the search is
+ * out of view: which readiness group is passing (on narrow screens, where the group heads scroll
+ * away with their cards) and a button back to the search.
+ */
+function listBar(tools: HTMLElement, search: HTMLInputElement, results: HTMLElement) {
+  const pic = h('span', { class: 'home-bar__pic' });
+  const name = h('span', { class: 'home-bar__name' });
+  const count = h('span', { class: 'home-bar__count' });
+  const toSearch = h('button', { class: 'btn btn--secondary home-bar__search', type: 'button' }, kitNode(pixelIcon('search')), 'Search');
+  toSearch.addEventListener('click', () => {
+    tools.scrollIntoView({ behavior: prefersLessMotion() ? 'auto' : 'smooth', block: 'start' });
+    search.focus({ preventScroll: true });
+  });
+  // The group part repeats the heading of the group in view, so screen readers skip it.
+  const group = h('div', { class: 'home-bar__group', 'aria-hidden': 'true' }, pic, name, count);
+  const element = h('div', { class: 'home-bar' }, h('div', { class: 'px home-bar__inner' }, group, toSearch));
+
+  const passing = new Set<Element>();
+  const observed = new Set<Element>();
+  const show = () => {
+    const current = [...results.querySelectorAll<HTMLElement>(':scope > .home-group')].find((g) => passing.has(g));
+    group.hidden = !current;
+    if (!current) return;
+    const head = current.querySelector('.home-group__head');
+    pic.replaceChildren(...[...(head?.querySelectorAll('.home-group__pic') ?? [])].map((svg) => svg.cloneNode(true)));
+    name.textContent = head?.querySelector('.home-group__title')?.textContent ?? '';
+    count.textContent = head?.querySelector('.home-group__count')?.textContent ?? '';
+  };
+  // A group is "passing" while it crosses the band under the bar.
+  const groups = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) passing.add(entry.target);
+        else passing.delete(entry.target);
+      }
+      show();
+    },
+    { rootMargin: '-72px 0px -65% 0px' },
+  );
+  // The bar comes once the search has scrolled up out of view.
+  // The root reaches far below the window, so the only edge the search can cross is the top
+  // one, and a jump (End, a link) past it is noticed too.
+  const away = new IntersectionObserver(
+    (entries) => {
+      element.classList.toggle('is-shown', !entries[entries.length - 1].isIntersecting);
+    },
+    { rootMargin: '0px 0px 100000px 0px' },
+  );
+  away.observe(tools);
+  return {
+    element,
+    away,
+    watch(section: HTMLElement) {
+      for (const old of observed) {
+        if (old.isConnected) continue;
+        groups.unobserve(old);
+        observed.delete(old);
+        passing.delete(old);
+      }
+      observed.add(section);
+      groups.observe(section);
+    },
+  };
 }
 
 /** An empty list. A search or filter that found nothing shows the lens over nothing. */
@@ -275,6 +435,13 @@ function filterFromAddress(options: ReturnType<typeof filterOptions>): Filter {
     category: known(params.get('category'), options.categories),
     tag: known(params.get('tag'), options.tags),
   };
+}
+
+/** The number on a chip; a chip that would show nothing is quieter but stays pressable. */
+function setCount(button: HTMLElement, count: number): void {
+  const label = button.querySelector('.chip__count');
+  if (label) label.textContent = String(count);
+  button.classList.toggle('is-empty', count === 0);
 }
 
 function toParams(filter: Filter): URLSearchParams {

@@ -7,13 +7,13 @@ import { renderProjectList } from './home/list';
 import { prefersLessMotion } from './home/parts';
 import './home/home.css';
 
-export function renderHome(site: Site): View {
-  const list = renderProjectList(site);
+export function renderHome(site: Site, options: { progressive?: boolean } = {}): View {
+  const list = renderProjectList(site, options);
   const browse = () => {
     list.section.scrollIntoView({ behavior: prefersLessMotion() ? 'auto' : 'smooth', block: 'start' });
     list.section.focus({ preventScroll: true });
   };
   const hero = renderHero(site, browse);
   const content = h('main', { class: 'home', id: 'main' }, hero, list.section);
-  return { title: site.company.name || 'Projects', content };
+  return { title: site.company.name || 'Projects', content, ready: list.ready };
 }

@@ -45,7 +45,6 @@ const names = [
   'createInstallBlock',
   'pixelBurst',
   'statePictureSVG',
-  'statePictureRows',
   'startPixelField',
   'attachPixelName',
   'createPixelWordmark',

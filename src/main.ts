@@ -1,7 +1,7 @@
 import './styles/main.css';
 import './shell/shell.css';
 import { findProject, loadSite, type LoadError, type Site } from './data';
-import { h, type View } from './dom';
+import { h, nextFrame, type View } from './dom';
 import { startPixelField, startPointerLight, type PixelField } from './kit';
 import { startRouter, type Route } from './router';
 import { createEmptyGround, createFooter } from './shell/footer';
@@ -30,8 +30,9 @@ function startField(): void {
 // listener for the whole site.
 startPointerLight();
 
-function renderRoute(site: Site, route: Route): View {
-  if (route.name === 'home') return renderHome(site);
+function renderRoute(site: Site, route: Route, first: boolean): View {
+  // The first screen of a visit builds the list of projects over its first frames.
+  if (route.name === 'home') return renderHome(site, { progressive: first });
   if (route.name === 'not-found') return renderNotFound(site);
   const project = findProject(site, route.id);
   return project ? renderProject(site, project) : renderNotFound(site, route.id);
@@ -63,14 +64,13 @@ function startSite(site: Site): void {
     projects: site.projects.length > 0,
     contact: contact ? { id: 'contact', label: 'Contact' } : company.about.length > 0 ? { id: 'about', label: 'About' } : null,
   });
-  app.after(createFooter(site));
   describeSite(site);
   startField();
   watchNavigation();
 
   let firstRender = true;
   startRouter((route) => {
-    const view = renderRoute(site, route);
+    const view = renderRoute(site, route, firstRender);
     const draw = () => {
       show(view, company.name);
       header.setHome(route.name === 'home');
@@ -78,6 +78,18 @@ function startSite(site: Site): void {
     if (firstRender) {
       draw();
       firstRender = false;
+      // The footer, far down the page, comes after the first screen and the list are drawn.
+      // Then the page is marked as rendered for the gate script and tests.
+      void (view.ready ?? Promise.resolve())
+        .then(nextFrame)
+        .then(() => {
+          try {
+            app.after(createFooter(site));
+          } finally {
+            root.dataset.state = 'ready';
+            field?.redraw();
+          }
+        });
       return;
     }
     const arrival = takeArrival();
@@ -87,8 +99,6 @@ function startSite(site: Site): void {
       field?.redraw();
     });
   });
-  // Marks the page as rendered for the gate script and tests.
-  root.dataset.state = 'ready';
 }
 
 function showLoadError(error: LoadError): void {

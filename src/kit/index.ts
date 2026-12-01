@@ -24,7 +24,7 @@ export { startPointerLight } from './pointerLight';
 export type { PointerLight } from './pointerLight';
 export { linkIconName, linkIconSVG, linkTile } from './linkIcons';
 export type { LinkIconName, LinkTileOptions } from './linkIcons';
-export { statePictureSVG, statePictureRows } from './statePictures';
+export { statePictureSVG } from './statePictures';
 export type { PictureKind, PictureOptions } from './statePictures';
 export { pixelBurst } from './pixelBurst';
 export type { BurstOptions } from './pixelBurst';

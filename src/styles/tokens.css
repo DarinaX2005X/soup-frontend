@@ -98,8 +98,8 @@
 
   /* Card material: the halftone shade in a card's lower right corner, one per theme
      (colours are baked into the images; --card-grain picks the one for the theme). */
-  --card-grain-light: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='84'%3E%3Cpath fill='%23e5d8c6' d='M128 20h2v2h-2zM116 26h2v2h-2zM122 26h2v2h-2zM128 26h2v2h-2zM104 32h2v2h-2zM110 32h2v2h-2zM116 32h2v2h-2zM122 32h2v2h-2zM128 32h2v2h-2zM92 38h2v2h-2zM98 38h2v2h-2zM104 38h2v2h-2zM110 38h2v2h-2zM116 38h2v2h-2zM122 38h2v2h-2zM128 38h2v2h-2zM74 44h2v2h-2zM80 44h2v2h-2zM86 44h2v2h-2zM92 44h2v2h-2zM98 44h2v2h-2zM104 44h2v2h-2zM110 44h2v2h-2zM116 44h2v2h-2zM122 44h2v2h-2zM128 44h2v2h-2zM62 50h2v2h-2zM68 50h2v2h-2zM74 50h2v2h-2zM80 50h2v2h-2zM86 50h2v2h-2zM92 50h2v2h-2zM98 50h2v2h-2zM104 50h2v2h-2zM110 50h2v2h-2zM116 50h2v2h-2zM122 50h2v2h-2zM128 50h2v2h-2zM50 56h2v2h-2zM56 56h2v2h-2zM62 56h2v2h-2zM68 56h2v2h-2zM74 56h2v2h-2zM80 56h2v2h-2zM86 56h2v2h-2zM92 56h2v2h-2zM98 56h2v2h-2zM104 56h2v2h-2zM110 56h2v2h-2zM116 56h2v2h-2zM122 56h2v2h-2zM127 55h4v4h-4zM32 62h2v2h-2zM38 62h2v2h-2zM44 62h2v2h-2zM50 62h2v2h-2zM56 62h2v2h-2zM62 62h2v2h-2zM68 62h2v2h-2zM74 62h2v2h-2zM80 62h2v2h-2zM86 62h2v2h-2zM92 62h2v2h-2zM98 62h2v2h-2zM104 62h2v2h-2zM110 62h2v2h-2zM115 61h4v4h-4zM121 61h4v4h-4zM127 61h4v4h-4zM20 68h2v2h-2zM26 68h2v2h-2zM32 68h2v2h-2zM38 68h2v2h-2zM44 68h2v2h-2zM50 68h2v2h-2zM56 68h2v2h-2zM62 68h2v2h-2zM68 68h2v2h-2zM74 68h2v2h-2zM80 68h2v2h-2zM86 68h2v2h-2zM92 68h2v2h-2zM97 67h4v4h-4zM103 67h4v4h-4zM109 67h4v4h-4zM115 67h4v4h-4zM121 67h4v4h-4zM127 67h4v4h-4zM8 74h2v2h-2zM14 74h2v2h-2zM20 74h2v2h-2zM26 74h2v2h-2zM32 74h2v2h-2zM38 74h2v2h-2zM44 74h2v2h-2zM50 74h2v2h-2zM56 74h2v2h-2zM62 74h2v2h-2zM68 74h2v2h-2zM74 74h2v2h-2zM80 74h2v2h-2zM85 73h4v4h-4zM91 73h4v4h-4zM97 73h4v4h-4zM103 73h4v4h-4zM109 73h4v4h-4zM115 73h4v4h-4zM121 73h4v4h-4zM127 73h4v4h-4zM2 80h2v2h-2zM8 80h2v2h-2zM14 80h2v2h-2zM20 80h2v2h-2zM26 80h2v2h-2zM32 80h2v2h-2zM38 80h2v2h-2zM44 80h2v2h-2zM50 80h2v2h-2zM56 80h2v2h-2zM62 80h2v2h-2zM68 80h2v2h-2zM73 79h4v4h-4zM79 79h4v4h-4zM85 79h4v4h-4zM91 79h4v4h-4zM97 79h4v4h-4zM103 79h4v4h-4zM109 79h4v4h-4zM115 79h4v4h-4zM121 79h4v4h-4zM127 79h4v4h-4z'/%3E%3C/svg%3E");
-  --card-grain-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='84'%3E%3Cpath fill='%2316110e' d='M128 20h2v2h-2zM116 26h2v2h-2zM122 26h2v2h-2zM128 26h2v2h-2zM104 32h2v2h-2zM110 32h2v2h-2zM116 32h2v2h-2zM122 32h2v2h-2zM128 32h2v2h-2zM92 38h2v2h-2zM98 38h2v2h-2zM104 38h2v2h-2zM110 38h2v2h-2zM116 38h2v2h-2zM122 38h2v2h-2zM128 38h2v2h-2zM74 44h2v2h-2zM80 44h2v2h-2zM86 44h2v2h-2zM92 44h2v2h-2zM98 44h2v2h-2zM104 44h2v2h-2zM110 44h2v2h-2zM116 44h2v2h-2zM122 44h2v2h-2zM128 44h2v2h-2zM62 50h2v2h-2zM68 50h2v2h-2zM74 50h2v2h-2zM80 50h2v2h-2zM86 50h2v2h-2zM92 50h2v2h-2zM98 50h2v2h-2zM104 50h2v2h-2zM110 50h2v2h-2zM116 50h2v2h-2zM122 50h2v2h-2zM128 50h2v2h-2zM50 56h2v2h-2zM56 56h2v2h-2zM62 56h2v2h-2zM68 56h2v2h-2zM74 56h2v2h-2zM80 56h2v2h-2zM86 56h2v2h-2zM92 56h2v2h-2zM98 56h2v2h-2zM104 56h2v2h-2zM110 56h2v2h-2zM116 56h2v2h-2zM122 56h2v2h-2zM127 55h4v4h-4zM32 62h2v2h-2zM38 62h2v2h-2zM44 62h2v2h-2zM50 62h2v2h-2zM56 62h2v2h-2zM62 62h2v2h-2zM68 62h2v2h-2zM74 62h2v2h-2zM80 62h2v2h-2zM86 62h2v2h-2zM92 62h2v2h-2zM98 62h2v2h-2zM104 62h2v2h-2zM110 62h2v2h-2zM115 61h4v4h-4zM121 61h4v4h-4zM127 61h4v4h-4zM20 68h2v2h-2zM26 68h2v2h-2zM32 68h2v2h-2zM38 68h2v2h-2zM44 68h2v2h-2zM50 68h2v2h-2zM56 68h2v2h-2zM62 68h2v2h-2zM68 68h2v2h-2zM74 68h2v2h-2zM80 68h2v2h-2zM86 68h2v2h-2zM92 68h2v2h-2zM97 67h4v4h-4zM103 67h4v4h-4zM109 67h4v4h-4zM115 67h4v4h-4zM121 67h4v4h-4zM127 67h4v4h-4zM8 74h2v2h-2zM14 74h2v2h-2zM20 74h2v2h-2zM26 74h2v2h-2zM32 74h2v2h-2zM38 74h2v2h-2zM44 74h2v2h-2zM50 74h2v2h-2zM56 74h2v2h-2zM62 74h2v2h-2zM68 74h2v2h-2zM74 74h2v2h-2zM80 74h2v2h-2zM85 73h4v4h-4zM91 73h4v4h-4zM97 73h4v4h-4zM103 73h4v4h-4zM109 73h4v4h-4zM115 73h4v4h-4zM121 73h4v4h-4zM127 73h4v4h-4zM2 80h2v2h-2zM8 80h2v2h-2zM14 80h2v2h-2zM20 80h2v2h-2zM26 80h2v2h-2zM32 80h2v2h-2zM38 80h2v2h-2zM44 80h2v2h-2zM50 80h2v2h-2zM56 80h2v2h-2zM62 80h2v2h-2zM68 80h2v2h-2zM73 79h4v4h-4zM79 79h4v4h-4zM85 79h4v4h-4zM91 79h4v4h-4zM97 79h4v4h-4zM103 79h4v4h-4zM109 79h4v4h-4zM115 79h4v4h-4zM121 79h4v4h-4zM127 79h4v4h-4z'/%3E%3C/svg%3E");
+  --card-grain-light: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='84'%3E%3Cdefs%3E%3Cpattern id='a' width='6' height='6' x='2' y='2' patternUnits='userSpaceOnUse'%3E%3Cpath fill='%23e5d8c6' d='M0 0h2v2H0z'/%3E%3C/pattern%3E%3Cpattern id='b' width='6' height='6' x='1' y='1' patternUnits='userSpaceOnUse'%3E%3Cpath fill='%23e5d8c6' d='M0 0h4v4H0z'/%3E%3C/pattern%3E%3C/defs%3E%3Cpath fill='url(%23a)' d='M132 18V84H0z'/%3E%3Cpath fill='url(%23b)' d='M132 52V84H64z'/%3E%3C/svg%3E");
+  --card-grain-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='84'%3E%3Cdefs%3E%3Cpattern id='a' width='6' height='6' x='2' y='2' patternUnits='userSpaceOnUse'%3E%3Cpath fill='%2316110e' d='M0 0h2v2H0z'/%3E%3C/pattern%3E%3Cpattern id='b' width='6' height='6' x='1' y='1' patternUnits='userSpaceOnUse'%3E%3Cpath fill='%2316110e' d='M0 0h4v4H0z'/%3E%3C/pattern%3E%3C/defs%3E%3Cpath fill='url(%23a)' d='M132 18V84H0z'/%3E%3Cpath fill='url(%23b)' d='M132 52V84H64z'/%3E%3C/svg%3E");
 
   color-scheme: light;
 }
@@ -121,7 +121,6 @@
   --on-accent: #fffbf6;
   --accent-wash: #f6e0d3;
   --accent-shade: #7b290c;
-  --accent-shadow: #e3b39c; /* hard shadow under a raised (featured) card */
   --focus: #a33f1e;
   /* Pixel field (src/kit/pixelField.ts): squares from the smallest to the largest. */
   --field-1: #eadfd1;
@@ -129,6 +128,7 @@
   --field-3: #d29a77;
   --field-4: #b94d23;
   --selection: #f2cdb9;
+  --link-line: #e8bea6; /* the quiet line under a text link */
   /* Card material: a tile of the page's own colour, lit from the upper left (bright edge
      there, shaded edge at the lower right) with a halftone shade in its lower right corner.
      Under the pointer a pool of accent pixels and a lit edge follow it (pointerLight.ts). */
@@ -174,13 +174,13 @@
   --on-accent: #170c09;
   --accent-wash: #3a2016;
   --accent-shade: #672510;
-  --accent-shadow: #5a2715;
   --focus: #f08d5f;
   --field-1: #2a211c;
   --field-2: #44302a;
   --field-3: #8a3a1b;
   --field-4: #e06e3f;
   --selection: #5a2c1a;
+  --link-line: #6b331d;
   --card: #1e1815;
   --card-hover: #241d19;
   --card-edge: #382f29;
@@ -222,13 +222,13 @@
     --on-accent: #170c09;
     --accent-wash: #3a2016;
     --accent-shade: #672510;
-    --accent-shadow: #5a2715;
     --focus: #f08d5f;
     --field-1: #2a211c;
     --field-2: #44302a;
     --field-3: #8a3a1b;
     --field-4: #e06e3f;
     --selection: #5a2c1a;
+  --link-line: #6b331d;
     --card: #1e1815;
     --card-hover: #241d19;
     --card-edge: #382f29;

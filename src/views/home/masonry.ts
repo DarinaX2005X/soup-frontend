@@ -2,8 +2,15 @@
 // on rows of 4 px and each card spans as many rows as it is tall (plus the gap under it), so
 // the next card takes the place right under the shortest column instead of waiting for the
 // row to end. The order in the DOM, for reading and the keyboard, stays the list order.
-// When a card grows ("Read all") or the width changes, its span follows; in one column
-// (phones) the spans are taken off.
+// In one column (phones) the spans are taken off.
+//
+// The same watch decides where a long summary needs its "Read all" (card.ts): a card's size
+// changes whenever its text wraps differently (a new width, the font arriving).
+//
+// The ResizeObserver callback measures every card right after the browser's own layout, and
+// every change is written together in the next frame, so the page is laid out once per frame
+// however many cards there are.
+import { applyClamps, measureClamps } from './card';
 
 const watched = new Set<HTMLElement>();
 // Cards that have been on the page: only these can be gone. (Lists are built before they are
@@ -11,27 +18,41 @@ const watched = new Set<HTMLElement>();
 const shown = new WeakSet<HTMLElement>();
 let observer: ResizeObserver | null = null;
 
-function fit(card: HTMLElement): void {
-  if (card.isConnected) shown.add(card);
-  const item = card.parentElement;
-  const list = item?.parentElement;
-  if (!item || !list) return;
-  const unit = parseFloat(getComputedStyle(list).gridAutoRows);
-  if (!(unit > 0) || unit > 16) {
-    item.style.removeProperty('grid-row-end');
-    return;
+function onResize(entries: ResizeObserverEntry[]): void {
+  const rows = new Map<Element, { unit: number; gap: number }>();
+  const plan: Array<{ item: HTMLElement; span: number | null; clamps: ReturnType<typeof measureClamps> }> = [];
+  // Read.
+  for (const entry of entries) {
+    const card = entry.target as HTMLElement;
+    if (!card.isConnected) continue;
+    shown.add(card);
+    const item = card.parentElement;
+    const list = item?.parentElement;
+    if (!item || !list) continue;
+    let grid = rows.get(list);
+    if (!grid) {
+      const unit = parseFloat(getComputedStyle(list).gridAutoRows);
+      grid = { unit: unit > 0 && unit <= 16 ? unit : 0, gap: parseFloat(getComputedStyle(item).paddingBottom) || 0 };
+      rows.set(list, grid);
+    }
+    const height = entry.borderBoxSize?.[0]?.blockSize ?? card.getBoundingClientRect().height;
+    plan.push({ item, span: grid.unit ? Math.ceil((height + grid.gap) / grid.unit) : null, clamps: measureClamps(card) });
   }
-  const gap = parseFloat(getComputedStyle(item).paddingBottom) || 0;
-  const span = Math.ceil((card.getBoundingClientRect().height + gap) / unit);
-  item.style.gridRowEnd = `span ${span}`;
+  // Write, in the next frame: a change of size made inside the observer's own callback would
+  // be reported in the same frame again (WebKit logs that as an error).
+  requestAnimationFrame(() => {
+    for (const { item, span, clamps } of plan) {
+      if (span === null) item.style.removeProperty('grid-row-end');
+      else item.style.gridRowEnd = `span ${span}`;
+      applyClamps(clamps);
+    }
+  });
 }
 
-/** Stacks the cards of a list (ul > li > .card) without holes. */
+/** Stacks the cards of a list (ul > li > .card) without holes and keeps their "Read all" right. */
 export function masonry(list: HTMLElement): void {
   if (typeof ResizeObserver !== 'function') return;
-  observer ??= new ResizeObserver((entries) => {
-    for (const entry of entries) fit(entry.target as HTMLElement);
-  });
+  observer ??= new ResizeObserver(onResize);
   // Cards of lists that are gone (a filter rebuilt them) are let go.
   for (const card of watched) {
     if (shown.has(card) && !card.isConnected) {

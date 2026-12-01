@@ -61,11 +61,14 @@ function walkers(projects: Project[]): Project[] {
     .map(({ p }) => p);
 }
 
-/** The same ground without content, for the screen where the data did not load. */
+/**
+ * The scene's strip of pixel ground in the dawn, without a name, walkers or the footer's
+ * block of text, for the screen where the data did not load: there is nothing to say there.
+ */
 export function createEmptyGround(): HTMLElement {
   const slot = sceneSlot();
   slot.append(createFooterScene({ walkers: [] }));
-  return h('div', { class: 'site-footer', 'aria-hidden': 'true' }, slot, h('div', { class: 'site-footer__ground' }));
+  return h('div', { class: 'site-footer site-footer--bare', 'aria-hidden': 'true' }, slot);
 }
 
 function sceneSlot(): HTMLElement {
@@ -83,7 +86,8 @@ function contactColumn(company: Company): HTMLElement | null {
     company.email &&
     h(
       'li',
-      {},
+      // The address on a tile of its own across the row, so it is never squeezed.
+      { class: 'link-tiles__wide' },
       linkTile(company.emailHref ? dataText('a', company.email, { href: company.emailHref }) : dataText('span', company.email), {
         kind: 'email',
         note: 'Email',

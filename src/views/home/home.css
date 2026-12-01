@@ -42,7 +42,7 @@
 .home-list {
   display: flex;
   flex-direction: column;
-  padding-block-end: var(--space-section);
+  padding-block-end: var(--s-6);
   scroll-margin-top: var(--s-5);
 }
 .home-list:focus-visible {
@@ -71,11 +71,6 @@
 .home-tools__search {
   flex: 1;
   min-width: 0;
-}
-@media (min-width: 1024px) {
-  .home-tools__fields {
-    max-width: calc(8 * (100% + var(--gap-grid)) / 12 - var(--gap-grid));
-  }
 }
 /* The Filters button is a chip at the height of the field. */
 .home-more {
@@ -128,16 +123,50 @@
   }
 }
 
+/* On a phone the line of readiness chips fades at the edge that has more chips beyond it. */
+@media (max-width: 639px) {
+  .home-tools__chips.has-more-end {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
+  }
+  .home-tools__chips.has-more-start {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 48px);
+    mask-image: linear-gradient(to right, transparent, #000 48px);
+  }
+  .home-tools__chips.has-more-start.has-more-end {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+  }
+}
+/* A choice that would show nothing with the others kept: quieter, still pressable. */
+.chip.is-empty:not([aria-pressed='true']) {
+  color: var(--ink-2);
+}
+
 /* Category and tag: chips on a panel under the controls, opened by the Filters button. */
 .home-panel {
   --n: var(--notch-l);
   --b: var(--border);
-  --fill: var(--surface);
-  --edge: var(--line);
+  --fill: var(--card);
+  --edge: var(--card-edge);
   display: flex;
   flex-direction: column;
   gap: var(--s-5);
   padding: var(--pad-card);
+}
+.home-panel__end {
+  display: none;
+}
+/* On a phone the panel is taller than the screen: it ends with the way to its results. */
+@media (max-width: 639px) {
+  .home-panel__end {
+    position: sticky;
+    bottom: var(--s-3);
+    display: flex;
+  }
+  .home-panel__show {
+    flex: 1;
+  }
 }
 .home-panel__group {
   display: flex;
@@ -167,6 +196,96 @@
   padding-inline: var(--s-3);
 }
 
+/* ---------- The bar over a long list ----------
+   Stays at the top of the window while the list scrolls by, once the search is out of view
+   (list.ts): the readiness group passing and a way back to the search. It takes no room in the
+   page; it slides in from above. On wide screens the group heads stay in view by themselves,
+   so the bar keeps only the button, over the heads' column. */
+.home-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  height: 0;
+}
+.home-bar__inner {
+  --n: var(--notch-m);
+  --b: var(--border);
+  --fill: var(--card);
+  --edge: var(--card-edge);
+  position: absolute;
+  top: var(--s-2);
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: calc(var(--control-h) + 2 * var(--s-1));
+  padding: var(--s-1) var(--s-1) var(--s-1) var(--s-3);
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(calc(-100% - var(--s-2)));
+  transition:
+    transform var(--t-move) var(--ease-out),
+    opacity var(--t-move) var(--ease-out),
+    visibility 0s linear var(--t-move);
+}
+.home-bar.is-shown .home-bar__inner {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition:
+    transform var(--t-move) var(--ease-out),
+    opacity var(--t-move) var(--ease-out);
+}
+.home-bar__group {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+}
+.home-bar__pic .pic {
+  width: 24px;
+  height: 24px;
+}
+.home-bar__name {
+  overflow: hidden;
+  font-weight: var(--w-strong);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.home-bar__count {
+  flex: none;
+  color: var(--ink-2);
+  font-size: var(--label-size);
+}
+@media (max-width: 479px) {
+  .home-bar__count {
+    display: none;
+  }
+}
+.home-bar__search {
+  flex: none;
+  margin-inline-start: auto;
+  padding-inline: var(--s-4);
+}
+@media (min-width: 1200px) {
+  .home-bar__inner {
+    --fill: transparent;
+    --edge: transparent;
+    right: auto;
+    width: calc(4 * (100% + var(--gap-grid)) / 12 - var(--gap-grid) - var(--s-5));
+    min-height: 0;
+    padding: 0;
+  }
+  .home-bar__group {
+    display: none;
+  }
+  .home-bar__search {
+    flex: 1;
+  }
+}
+
 /* ---------- Groups and cards ---------- */
 
 .home-results {
@@ -179,11 +298,11 @@
   scroll-margin-top: var(--s-5);
 }
 
-/* The picture of the readiness beside its name, how many projects have it, and one line
-   on what it means for the reader. The colour stays in the picture and the status plates. */
+/* The picture of the readiness beside its name, how many projects have it (always on the
+   line under the name), and one line on what it means for the reader. */
 .home-group__head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--s-4);
   margin-bottom: var(--space-heading);
 }
@@ -195,13 +314,11 @@
 }
 .home-group__line {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--s-3);
+  flex-direction: column;
   min-width: 0;
 }
-.home-group__count {
-  white-space: nowrap;
+.home-group__meaning {
+  margin-top: var(--s-1);
 }
 @media (min-width: 640px) {
   .home-group__head {
@@ -209,10 +326,11 @@
   }
 }
 
-/* One card size everywhere: the whole width on a phone, half of it on a tablet and beside the
-   group's head on a desktop, whatever the number of projects in the group. A card is as tall
-   as its own text, and from two columns on the cards stack like bricks (masonry.ts sets each
-   one's span on rows of 4 px), so a short card never leaves a hole under it. */
+/* One card size everywhere: the whole width on a phone, half of the cards' width from 720 px.
+   A card is as tall as its own text, and from two columns on the cards stack like bricks
+   (masonry.ts sets each one's span on rows of 4 px), so a short card never leaves a hole under
+   it. A featured card, and the only card of a group, takes the whole row: then its text stands
+   beside its head (the container query below), so the row never has an empty half. */
 .home-cards {
   align-items: start;
 }
@@ -220,24 +338,48 @@
   grid-column: 1 / -1;
   display: flex;
   min-width: 0;
+  container-type: inline-size;
 }
 .home-cards > li > .card {
   flex: 1;
 }
-@media (min-width: 640px) {
+.home-card__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--s-4);
+  min-width: 0;
+}
+/* Two columns once a card can be at least about 300 px wide. */
+@media (min-width: 720px) {
   .home-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-auto-rows: var(--s-1);
     row-gap: 0;
   }
   .home-cards > li {
-    grid-column: span 4;
+    grid-column: auto;
     padding-bottom: var(--gap-grid);
+  }
+  .home-cards > li:only-child,
+  .home-cards > li.is-featured {
+    grid-column: 1 / -1;
+  }
+}
+@container (min-width: 600px) {
+  .home-card {
+    flex-direction: row;
+    gap: var(--s-6);
+  }
+  .home-card > .card__head {
+    flex: 0 0 calc(40% - var(--s-6) / 2);
   }
 }
 
-/* Desktop: the readiness stands in the first third and stays in view while its cards pass;
-   the cards fill the other two thirds, two to a row, at the same width as everywhere. */
-@media (min-width: 1024px) {
+/* Wide screens: the readiness stands in the first third and stays in view while its cards
+   pass; the cards fill the other two thirds, two to a row. Narrower, the head stands above
+   its cards and the cards take the whole width. */
+@media (min-width: 1200px) {
   .home-group {
     display: grid;
     grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
@@ -245,22 +387,31 @@
     align-items: start;
   }
   .home-group__head {
-    /* Under the sticky head the column is free: the field draws the state's picture there. */
-    --field-picture: below;
     grid-column: 1 / span 4;
     position: sticky;
-    top: var(--s-5);
-    align-items: flex-start;
+    /* Under the bar's button (see .home-bar). */
+    top: calc(var(--control-h) + 2 * var(--s-1) + var(--s-2) + var(--s-5));
+    flex-direction: column;
+    gap: var(--s-4);
     margin-bottom: 0;
     padding-inline-end: var(--s-5);
   }
+  .home-group__pic {
+    width: 96px;
+    height: 96px;
+  }
   .home-cards {
     grid-column: 5 / -1;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .home-cards > li {
-    grid-column: auto;
-  }
+}
+
+/* A project the company puts forward: the word under its status, with a star, in the accent
+   ink and without a plate, so it never reads as a readiness. */
+.home-card__featured {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  color: var(--accent-ink);
 }
 
 /* Only text far longer than a card should hold stops: a summary after eight lines, the
@@ -280,8 +431,8 @@
   margin-top: calc(-1 * var(--s-2));
   padding: 0 0 2px;
   border: 0;
-  background: linear-gradient(90deg, var(--accent) 50%, transparent 0) left bottom / 4px 2px repeat-x;
-  color: var(--ink);
+  background: linear-gradient(var(--link-line) 0 0) left bottom / 100% 2px no-repeat;
+  color: var(--accent-ink);
   font-size: var(--label-size);
   line-height: var(--label-lh);
   font-weight: var(--w-strong);
@@ -292,14 +443,10 @@
   margin: 0 0 0 var(--s-1);
 }
 .home-card__more:hover {
-  color: var(--accent-ink);
+  color: var(--accent-hover);
   background-image: linear-gradient(var(--accent) 0 0);
 }
 
-.home-card__part .link {
-  font-weight: var(--w-strong);
-  color: var(--ink);
-}
 .home-card__category {
   display: inline-flex;
   align-items: center;

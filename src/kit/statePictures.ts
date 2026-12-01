@@ -3,6 +3,7 @@
 // about one project, and drawn on a 12 × 12 grid in the same pixel language as the marks.
 //
 // Letters in the drawings: s status colour, d its shade, w its wash, k ink, c and C cream,
+// f and F a flame in the accent,
 // b, h and x parts that move (a bubble, a block on its way, a blinking cursor), . empty.
 // The archive box sets the weight: a one-pixel outline in the shade, the wash inside and one
 // solid part in the status colour.
@@ -11,21 +12,20 @@
 export type PictureKind = 'released' | 'beta' | 'in_development' | 'archived' | 'other' | 'no-results' | 'not-found';
 
 const PICTURES: Record<PictureKind, readonly string[]> = {
-  // A switch turned on: ready to use. The knob stands at the "on" end of a lit track, the
-  // "on" mark shows at the other end.
+  // A rocket on its way: launched, ready to use. Its flame flickers.
   released: [
-    '............',
-    '............',
-    '..dddddddd..',
-    '.dssssssssd.',
-    'dsssssccccsd',
-    'dsCsssccccsd',
-    'dsCsssccccsd',
-    'dsssssccccsd',
-    '.dssssssssd.',
-    '..dddddddd..',
-    '............',
-    '............',
+    '.....dd.....',
+    '....dssd....',
+    '....dwwd....',
+    '...dwkkwd...',
+    '...dwkkwd...',
+    '...dwwwwd...',
+    '...dwwwwd...',
+    '..sdwwwwds..',
+    '.ssdwwwwdss.',
+    '.ss.dddd.ss.',
+    '....ffff....',
+    '.....FF.....',
   ],
   // A flask with bubbles rising: being tried out.
   beta: [
@@ -42,20 +42,20 @@ const PICTURES: Record<PictureKind, readonly string[]> = {
     'dssssssssssd',
     '.dddddddddd.',
   ],
-  // A screen with a line still being written, its cursor blinking: being built.
+  // A striped work barrier with its lamps blinking: still being built.
   in_development: [
     '............',
+    '..x......x..',
+    '..d......d..',
     'dddddddddddd',
-    'dwwwwwwwwwwd',
-    'dwsssswssswd',
-    'dwwwwwwwwwwd',
-    'dwwssswsswwd',
-    'dwwwwwwwwwwd',
-    'dwssxwwwwwwd',
-    'dwwwwwwwwwwd',
+    'dsswwsswwssd',
+    'dswwsswwsswd',
     'dddddddddddd',
-    '....dddd....',
-    '..dddddddd..',
+    '.dd......dd.',
+    '.dd......dd.',
+    '.dd......dd.',
+    'dddd....dddd',
+    '............',
   ],
   // A closed archive box.
   archived: [
@@ -126,6 +126,8 @@ const CLASS: Record<string, string> = {
   k: 'pic__k',
   c: 'pic__c',
   C: 'pic__c',
+  f: 'pic__f',
+  F: 'pic__f pic__blink',
   b: 'pic__s pic__float',
   x: 'pic__s pic__blink',
   h: 'pic__s pic__hover',
@@ -135,11 +137,6 @@ const CLASS: Record<string, string> = {
 export interface PictureOptions {
   /** Extra classes after "pic", e.g. "pic--l". */
   className?: string;
-}
-
-/** The drawing of a state picture as rows of letters (see above), e.g. for the pixel field. */
-export function statePictureRows(kind: PictureKind): readonly string[] {
-  return PICTURES[kind in PICTURES ? kind : 'other'];
 }
 
 /** SVG markup of a state picture. Decorative: the state is always said in words next to it. */

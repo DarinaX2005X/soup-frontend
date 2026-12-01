@@ -12,18 +12,16 @@ const MEANING: Partial<Record<StatusKind, (one: boolean) => string>> = {
   beta: (one) => `You can try ${one ? 'it' : 'them'} already, but ${one ? 'it is' : 'they are'} still being tested and may change.`,
   in_development: (one) => `Still being built, so ${one ? 'it is' : 'they are'} not ready to use yet.`,
   archived: (one) => `No longer worked on. ${one ? 'It stays' : 'They stay'} here for reference.`,
-  other: (one) => (one ? 'This is the status as the company gives it.' : 'Each status is shown as the company gives it.'),
+  other: (one) =>
+    `The company gives ${one ? 'its status' : 'their status'} in its own words, so it is not known how ready ${one ? 'it is' : 'they are'}. Open ${one ? 'it' : 'a project'} to see its links.`,
 };
 
 export function groupHead(group: StatusGroup, headingId: string): HTMLElement {
   const count = group.projects.length;
-  // Several different statuses in the group: each card names its own.
-  const meaning = MEANING[group.kind]?.(group.kind === 'other' ? new Set(group.projects.map((p) => p.status.key)).size === 1 : count === 1);
+  const meaning = MEANING[group.kind]?.(count === 1);
   return h(
     'div',
-    // The pixel field draws this state's picture large under the head where there is room
-    // (home.css says where: --field-picture).
-    { class: 'home-group__head', 'data-field': 'picture', 'data-picture': group.kind },
+    { class: 'home-group__head' },
     kitNode(statePictureSVG(group.kind, { className: 'home-group__pic' })),
     h(
       'div',
