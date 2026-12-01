@@ -1,0 +1,694 @@
+/*
+  Shared components. Screens compose these and add layout only; they do not set
+  colours, sizes or corners of their own.
+
+  The pixel corner (.px) is the one shape of the system: a two-step staircase drawn
+  with backgrounds, so borders, focus outlines and hover colours keep working.
+  Knobs, set per component:
+    --n     size of one step (--notch-s | --notch-m | --notch-l)
+    --b     edge width (0px for a plain plate)
+    --fill  colour inside
+    --edge  colour of the edge
+*/
+
+.px,
+.btn,
+.chip,
+.tag,
+.status,
+.card,
+.field,
+.install,
+.fact__value {
+  --n: var(--notch-m);
+  --b: 0px;
+  --fill: var(--surface);
+  --edge: var(--fill);
+  background:
+    linear-gradient(var(--fill) 0 0) center / calc(100% - 2 * var(--b)) calc(100% - 4 * var(--n) - 2 * var(--b)) no-repeat,
+    linear-gradient(var(--fill) 0 0) center / calc(100% - 2 * var(--n) - 2 * var(--b)) calc(100% - 2 * var(--n) - 2 * var(--b)) no-repeat,
+    linear-gradient(var(--fill) 0 0) center / calc(100% - 4 * var(--n) - 2 * var(--b)) calc(100% - 2 * var(--b)) no-repeat,
+    linear-gradient(var(--edge) 0 0) center / 100% calc(100% - 4 * var(--n)) no-repeat,
+    linear-gradient(var(--edge) 0 0) center / calc(100% - 2 * var(--n)) calc(100% - 2 * var(--n)) no-repeat,
+    linear-gradient(var(--edge) 0 0) center / calc(100% - 4 * var(--n)) 100% no-repeat;
+  transition:
+    --fill var(--t-hover) var(--ease-out),
+    --edge var(--t-hover) var(--ease-out),
+    color var(--t-hover) var(--ease-out),
+    transform var(--t-press) var(--ease-out);
+}
+
+/* Forced colours: backgrounds disappear, so give every shape a real border. */
+@media (forced-colors: active) {
+  .px,
+  .btn,
+  .chip,
+  .tag,
+  .status,
+  .card,
+  .field,
+  .install,
+  .fact__value {
+    border: 1px solid CanvasText;
+  }
+}
+
+/* ---------- Icons (pixel, 8 × 8 grid, from src/kit/icons.ts) ---------- */
+
+.icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: currentColor;
+  shape-rendering: crispEdges;
+}
+.icon--l {
+  width: 24px;
+  height: 24px;
+}
+
+/* ---------- Text link: pixel dotted underline that closes on hover ---------- */
+
+.link {
+  color: inherit;
+  text-decoration: none;
+  background: linear-gradient(90deg, var(--accent) 50%, transparent 0) left bottom / 4px 2px repeat-x;
+  padding-bottom: 2px;
+  transition: color var(--t-hover) var(--ease-out);
+}
+.link:hover {
+  color: var(--accent-ink);
+  background-image: linear-gradient(var(--accent) 0 0);
+}
+.link:active {
+  color: var(--accent-hover);
+}
+/* A link that leaves the site carries a small external mark after its text. */
+.link .icon {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-inline-start: var(--s-1);
+  vertical-align: baseline;
+}
+
+/* ---------- Buttons ---------- */
+
+.btn {
+  --n: var(--notch-s);
+  --fill: var(--sunk);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  min-height: var(--control-h);
+  max-width: 100%;
+  padding: var(--s-2) var(--s-5);
+  border: 0;
+  color: var(--ink);
+  font-size: var(--body-size);
+  line-height: var(--label-lh);
+  font-weight: var(--w-strong);
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn:hover {
+  --fill: var(--line);
+}
+.btn:active {
+  transform: translateY(1px) scale(0.98);
+}
+
+.btn--primary {
+  --fill: var(--accent);
+  color: var(--on-accent);
+}
+.btn--primary:hover {
+  --fill: var(--accent-hover);
+}
+
+.btn--secondary {
+  --b: var(--border);
+  --fill: var(--surface);
+  --edge: var(--line);
+}
+.btn--secondary:hover {
+  --fill: var(--surface-hover);
+  --edge: var(--edge-strong);
+}
+
+.btn--quiet {
+  --fill: transparent;
+}
+.btn--quiet:hover {
+  --fill: var(--sunk);
+}
+
+.btn--icon {
+  width: var(--control-h);
+  height: var(--control-h);
+  padding: 0;
+}
+
+.btn[disabled],
+.btn[aria-disabled='true'] {
+  --fill: var(--sunk);
+  --edge: var(--sunk);
+  color: var(--ink-2);
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Copy button after a successful copy (set data-state="done" for ~1.6 s): the word
+   stays in ink for contrast, the check mark takes the "ready" green. */
+.btn[data-state='done'] .icon {
+  color: var(--released);
+}
+
+/* ---------- Status: the word, with a three-pip readiness meter ---------- */
+
+.status {
+  --n: var(--notch-s);
+  --fill: var(--other-wash);
+  --pip-on: var(--archived);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 28px;
+  max-width: 100%;
+  padding: var(--s-1) var(--s-3) var(--s-1) var(--s-2);
+  color: var(--ink);
+  font-size: var(--label-size);
+  line-height: var(--label-lh);
+  font-weight: var(--w-strong);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.status__meter {
+  display: inline-flex;
+  flex: none;
+  gap: var(--notch-s);
+}
+.status__meter i {
+  width: var(--pip);
+  height: var(--pip);
+  background: var(--pip-on);
+}
+.status__label {
+  min-width: 0;
+}
+
+.status[data-kind='released'] {
+  --fill: var(--released-wash);
+  --pip-on: var(--released);
+}
+.status[data-kind='beta'] {
+  --fill: var(--beta-wash);
+  --pip-on: var(--beta);
+}
+.status[data-kind='in_development'] {
+  --fill: var(--in-development-wash);
+  --pip-on: var(--in-development);
+}
+.status[data-kind='archived'] {
+  --fill: var(--archived-wash);
+  --pip-on: var(--archived);
+}
+/* Pips that are not reached yet are hollow. */
+.status[data-kind='beta'] .status__meter i:nth-child(3),
+.status[data-kind='in_development'] .status__meter i:nth-child(n + 2),
+.status[data-kind='archived'] .status__meter i {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--pip-on);
+}
+/* Unknown status: no meter, shown as given. */
+.status[data-kind='other'] {
+  padding-inline: var(--s-3);
+}
+
+.status-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+}
+.status-note {
+  color: var(--ink-2);
+  font-size: var(--label-size);
+  line-height: var(--label-lh);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Project mark (SVG from src/kit/projectMark.ts) ---------- */
+
+.mark {
+  --mark-size: 72px;
+  width: var(--mark-size);
+  height: var(--mark-size);
+  flex: none;
+  shape-rendering: crispEdges;
+}
+.mark--s {
+  --mark-size: 36px;
+}
+.mark--m {
+  --mark-size: 54px;
+}
+.mark--xl {
+  --mark-size: 144px;
+}
+.mark__f2 {
+  visibility: hidden;
+}
+/* An archived project keeps its mark, drained of colour. */
+.mark--muted {
+  filter: grayscale(1);
+  opacity: 0.7;
+}
+
+/* A project image in the same tile shape. Use the same size classes. */
+.mark-img {
+  --mark-size: 72px;
+  --u: calc(var(--mark-size) / 9);
+  width: var(--mark-size);
+  height: var(--mark-size);
+  flex: none;
+  object-fit: cover;
+  background: var(--sunk);
+  clip-path: polygon(
+    var(--u) 0,
+    calc(100% - var(--u)) 0,
+    calc(100% - var(--u)) var(--u),
+    100% var(--u),
+    100% calc(100% - var(--u)),
+    calc(100% - var(--u)) calc(100% - var(--u)),
+    calc(100% - var(--u)) 100%,
+    var(--u) 100%,
+    var(--u) calc(100% - var(--u)),
+    0 calc(100% - var(--u)),
+    0 var(--u),
+    var(--u) var(--u)
+  );
+}
+.mark-img.mark--s {
+  --mark-size: 36px;
+}
+.mark-img.mark--m {
+  --mark-size: 54px;
+}
+.mark-img.mark--xl {
+  --mark-size: 144px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The sprite steps between its two frames while the pointer is on its card. */
+  :is(.card:hover, .mark-host:hover) .mark__f1 {
+    animation: sprite-a calc(2 * var(--sprite-frame)) steps(1) infinite;
+  }
+  :is(.card:hover, .mark-host:hover) .mark__f2 {
+    animation: sprite-b calc(2 * var(--sprite-frame)) steps(1) infinite;
+  }
+}
+@keyframes sprite-a {
+  0% {
+    visibility: hidden;
+  }
+  50% {
+    visibility: visible;
+  }
+}
+@keyframes sprite-b {
+  0% {
+    visibility: visible;
+  }
+  50% {
+    visibility: hidden;
+  }
+}
+
+/* ---------- Project card ---------- */
+
+.card {
+  --n: var(--notch-l);
+  --b: var(--border);
+  --fill: var(--surface);
+  --edge: var(--line);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  min-width: 0;
+  padding: var(--pad-card);
+}
+.card:hover {
+  --fill: var(--surface-hover);
+  --edge: var(--edge-strong);
+}
+.card:has(.card__link:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.card:active:has(.card__link) {
+  transform: translateY(1px);
+}
+
+/* The project name is the link; its ::after makes the whole card clickable. */
+.card__link {
+  color: inherit;
+  text-decoration: none;
+}
+.card__link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.card__link:focus-visible {
+  outline: none;
+}
+/* Links and buttons inside a card stay clickable above the card link. */
+.card :is(a, button):not(.card__link) {
+  position: relative;
+  z-index: 1;
+}
+
+.card__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-4);
+  min-width: 0;
+}
+.card__titles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  min-width: 0;
+}
+.card__name {
+  font-size: var(--subheading-size);
+  line-height: var(--subheading-lh);
+  letter-spacing: var(--subheading-track);
+  font-weight: var(--w-strong);
+}
+.card__summary {
+  font-size: var(--body-size);
+  line-height: var(--body-lh);
+}
+.card__audience {
+  color: var(--ink-2);
+  font-size: var(--label-size);
+  line-height: var(--label-lh);
+}
+.card__audience b {
+  color: var(--ink);
+  font-weight: var(--w-strong);
+}
+.card__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-top: auto;
+}
+
+/* Featured: bigger mark, name and summary; the card itself is the same object. */
+.card--featured {
+  gap: var(--s-5);
+}
+.card--featured .card__name {
+  font-size: var(--heading-size);
+  line-height: var(--heading-lh);
+  letter-spacing: var(--heading-track);
+  font-variation-settings: 'SHRP' 60;
+}
+.card--featured .card__summary {
+  font-size: var(--lead-size);
+  line-height: var(--lead-lh);
+}
+@media (min-width: 640px) {
+  .card--featured {
+    padding: var(--s-6);
+  }
+}
+
+/* ---------- Tags ---------- */
+
+.tag {
+  --n: var(--notch-s);
+  --fill: var(--sunk);
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  max-width: 100%;
+  padding: var(--s-1) var(--s-2);
+  color: var(--ink-2);
+  font-size: var(--label-size);
+  line-height: var(--label-lh);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Filter chips (toggle buttons) ---------- */
+
+.chip {
+  --n: var(--notch-s);
+  --b: var(--border);
+  --fill: var(--surface);
+  --edge: var(--line);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: var(--control-h);
+  max-width: 100%;
+  padding: var(--s-2) var(--s-4);
+  border: 0;
+  color: var(--ink);
+  font-size: var(--label-size);
+  line-height: var(--label-lh);
+  font-weight: var(--w-strong);
+  text-align: start;
+  overflow-wrap: anywhere;
+  -webkit-tap-highlight-color: transparent;
+}
+.chip:hover {
+  --edge: var(--edge-strong);
+}
+.chip:active {
+  transform: translateY(1px) scale(0.98);
+}
+.chip[aria-pressed='true'] {
+  --fill: var(--ink);
+  --edge: var(--ink);
+  color: var(--canvas);
+}
+.chip__count {
+  color: var(--ink-2);
+  font-weight: var(--w-regular);
+  font-variant-numeric: tabular-nums;
+}
+.chip[aria-pressed='true'] .chip__count {
+  color: inherit;
+}
+.chip .status__meter {
+  --pip-on: var(--archived);
+}
+
+/* ---------- Search field ---------- */
+
+.field {
+  --n: var(--notch-m);
+  --b: var(--border);
+  --fill: var(--surface);
+  --edge: var(--edge-strong);
+  display: flex;
+  align-items: center;
+  min-height: var(--field-h);
+  max-width: 100%;
+  color: var(--ink);
+}
+.field:hover {
+  --edge: var(--ink-2);
+}
+.field:focus-within {
+  --b: 2px;
+  --edge: var(--focus);
+}
+.field__icon {
+  margin-inline-start: var(--s-4);
+  color: var(--ink-2);
+}
+.field__input {
+  flex: 1;
+  min-width: 0;
+  height: var(--field-h);
+  padding: 0 var(--s-3);
+  border: 0;
+  background: transparent;
+  font-size: var(--body-size);
+  outline: none;
+}
+.field__input:focus-visible {
+  outline: none;
+}
+.field__input::placeholder {
+  color: var(--ink-2);
+  opacity: 1;
+}
+.field__input::-webkit-search-cancel-button,
+.field__input::-webkit-search-decoration {
+  appearance: none;
+}
+.field .btn--icon {
+  margin-inline-end: var(--s-1);
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+}
+
+/* ---------- Install command ---------- */
+
+.install {
+  --n: var(--notch-m);
+  --b: var(--border);
+  --fill: var(--sunk);
+  --edge: var(--line);
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  max-width: 100%;
+  padding: var(--s-1) var(--s-1) var(--s-1) var(--s-4);
+}
+.install__prompt {
+  flex: none;
+  color: var(--accent-ink);
+  font-family: var(--font-mono);
+  font-size: var(--code-size);
+  user-select: none;
+}
+.install__cmd {
+  flex: 1;
+  min-width: 0;
+  padding-block: var(--s-2);
+  font-family: var(--font-mono);
+  font-size: var(--code-size);
+  line-height: var(--code-lh);
+  overflow-wrap: anywhere;
+  direction: ltr;
+  text-align: left;
+}
+.install .btn {
+  --fill: var(--surface);
+  flex: none;
+  padding-inline: var(--s-4);
+}
+.install .btn:hover {
+  --fill: var(--canvas);
+}
+
+/* ---------- Facts (project highlights): value on a plate, then its meaning ---------- */
+
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+.fact {
+  display: grid;
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.fact__value {
+  --n: var(--notch-s);
+  --fill: var(--accent-wash);
+  padding: 0 var(--s-2);
+  max-width: 100%;
+  font-size: var(--subheading-size);
+  line-height: var(--subheading-lh);
+  font-weight: var(--w-strong);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.fact__label {
+  min-width: 0;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.facts--large .fact__value {
+  font-size: var(--heading-size);
+  line-height: var(--heading-lh);
+  letter-spacing: var(--heading-track);
+}
+
+/* ---------- Pixel numerals (SVG from src/kit/pixelDigits.ts) ---------- */
+
+.pixnum {
+  display: inline-block;
+  height: 0.7em; /* Geologica cap height */
+  width: auto;
+  color: var(--accent);
+  fill: currentColor;
+  shape-rendering: crispEdges;
+  overflow: visible;
+  vertical-align: baseline;
+}
+/* The same hard shadow as the project marks: one light from above left. */
+.pixnum__shade {
+  fill: var(--accent-shade);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pixnum.is-entering rect {
+    animation: px-drop 520ms var(--ease-out) both;
+    animation-delay: calc(var(--i) * 14ms);
+  }
+}
+@keyframes px-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+
+/* ---------- Empty states ---------- */
+
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--s-4);
+  padding-block: var(--s-7);
+  max-width: var(--reading-max);
+}
+.empty__title {
+  font-size: var(--subheading-size);
+  line-height: var(--subheading-lh);
+  letter-spacing: var(--subheading-track);
+  font-weight: var(--w-strong);
+}
+.empty__text {
+  color: var(--ink-2);
+}
+.empty .cluster {
+  margin-top: var(--s-2);
+}
+
+.install__icon {
+  display: inline-flex;
+}
+/* On a phone the command gets the room; the button keeps its icon and its name for
+   screen readers. */
+@media (max-width: 479px) {
+  .install__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .install .btn {
+    width: var(--control-h);
+    padding: 0;
+  }
+}

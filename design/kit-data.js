@@ -1,0 +1,126 @@
+// Sample content for the kit page only, copied from kit/frontend-kit/site.json and
+// site.stress.json. The site itself reads everything from ./site.json at run time.
+window.KitData = {
+  featured: {
+    id: 'soup-cli',
+    name: 'Soup CLI',
+    tagline: 'Your data and one YAML file in. A fine-tuned model out.',
+    summary:
+      'A free command-line tool that teaches an open AI model a new skill from your own examples, on your own GPU or Mac. You describe the training run in one short file, and you get back a small add-on for the model (a LoRA adapter) that you can run, share or export.',
+    audience: 'Developers and ML engineers who want to fine-tune open models on their own hardware.',
+    status: { kind: 'released', label: 'Ready to use' },
+    note: 'Version 0.78.0',
+    category: 'Developer tool',
+    tags: ['Fine-tuning', 'LoRA', 'CLI', 'Apple Silicon'],
+    install: 'pip install "soup-cli[train]"',
+    highlights: [
+      { value: '23', label: 'training methods, from SFT to DPO and GRPO' },
+      { value: '181', label: 'ready-made recipes' },
+      { value: '21', label: 'project templates' },
+    ],
+  },
+  compact: [
+    {
+      id: 'layer-streaming',
+      name: 'Layer streaming',
+      summary:
+        'A training technique inside Soup CLI that fine-tunes a model on a graphics card too small to hold the whole model. Only the layer being trained sits in video memory; the rest waits in ordinary memory.',
+      audience: 'People with a small or laptop GPU, and researchers in efficient training.',
+      status: { kind: 'beta', label: 'In beta' },
+      note: 'Part of Soup CLI, in beta',
+      tags: ['Research', 'Memory', 'Fine-tuning'],
+    },
+    {
+      id: 'soup-wall',
+      name: 'Soup Wall',
+      image: '../public/images/soup-wall-mark.svg',
+      summary:
+        'Soup Wall watches what an AI agent sends to its model and what actions it takes, applies your rules on your own machine, and keeps a record of every decision for review.',
+      audience: 'Teams that run AI agents or model-backed apps and need to keep them under control.',
+      status: { kind: 'beta', label: 'In beta' },
+      note: 'Linux pilot',
+      tags: ['Security', 'AI agents', 'Self-hosted'],
+    },
+    {
+      id: 'soup-zero',
+      name: 'Soup Zero',
+      summary:
+        'A desktop app to teach an AI with your files, check its answers and run it on your computer, without the command line.',
+      audience: 'Anyone who wants an AI that learns from their own files and runs on their own computer.',
+      status: { kind: 'in_development', label: 'In development' },
+      note: 'In final testing, not on sale yet',
+      tags: ['Desktop', 'Local AI'],
+    },
+    {
+      id: 'acme-long',
+      name: 'An extremely long project name that keeps going well past the point where a card title should wrap onto a second line',
+      summary:
+        'Team query rule serve team memory model layer vector query rule fast memory cache edge. Token edge vector prompt fast review memory layer cache layer data review data query.',
+      status: { kind: 'released', label: 'Ready to use' },
+      tags: ['Index', 'Serve', 'Layer', 'Memory', 'Review', 'Local', 'Export', 'Token', 'File', 'Cloud', 'Train', 'Agent'],
+    },
+    {
+      id: 'acme-i18n',
+      name: 'Қазақша · Русский · العربية · 日本語 🍲',
+      summary: 'مرحبا بالعالم. 你好，世界。 Мысал мәтін. Пример текста с ёлкой и «кавычками» — и тире.',
+      status: { kind: 'released', label: 'Ready to use' },
+    },
+    {
+      id: 'acme-word',
+      name: 'Superlonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglong',
+      summary:
+        'SuperlonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglongName',
+      status: { kind: 'beta', label: 'In beta' },
+    },
+    {
+      id: 'acme-html',
+      name: '<b>Not bold</b> & <i>not italic</i>',
+      summary: "<script>document.title='XSS'</script> This text must appear literally, tags included.",
+      status: { kind: 'released', label: 'Ready to use' },
+    },
+    {
+      id: 'acme-img',
+      name: 'Broken image',
+      image: 'images/does-not-exist.png',
+      summary: 'The image file does not exist.',
+      status: { kind: 'released', label: 'Ready to use' },
+    },
+    {
+      id: 'acme-status',
+      name: 'Unknown status',
+      summary: 'The status value is not one of the four known ones; show it as given.',
+      status: { kind: 'other', label: 'sunset_2027' },
+    },
+    {
+      id: 'acme-nulls',
+      name: 'Nulls',
+      status: { kind: 'archived', label: 'Archived' },
+    },
+  ],
+  markIds: [
+    ['soup-cli', 'Soup CLI'],
+    ['layer-streaming', 'Layer streaming'],
+    ['soup-zero', 'Soup Zero'],
+    ['soup-wall', 'Soup Wall'],
+    ['acme-01', 'Acme Batch 1'],
+    ['acme-02', 'Acme Rule 2'],
+    ['acme-03', 'Acme Vector 3'],
+    ['acme-04', 'Acme Batch 4'],
+    ['acme-05', 'Acme Policy 5'],
+    ['acme-06', 'Acme Index 6'],
+    ['acme-07', 'Acme Cache 7'],
+    ['acme-08', 'Acme Log 8'],
+    ['acme-orphan', 'Orphan'],
+    ['acme-i18n', 'Қазақша'],
+    ['acme-bare', 'Bare'],
+    ['acme-word', 'Superlong'],
+    ['acme-img', 'Broken image'],
+    ['acme-child', 'Child project'],
+    ['acme-long', 'An extremely long project name'],
+    ['acme-html', '<b>Not bold</b>'],
+    ['acme-nulls', 'Nulls'],
+    ['acme-status', 'Unknown status'],
+    ['a', 'A'],
+    ['project-40', 'Project 40'],
+  ],
+};

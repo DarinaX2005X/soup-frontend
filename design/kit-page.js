@@ -1,0 +1,279 @@
+// Fills the kit page: one copy of the template per theme, then the generated pieces.
+(() => {
+  const { Kit, KitData } = window;
+  const root = document.getElementById('kit');
+  const template = document.getElementById('kit-content');
+
+  const el = (tag, cls, text) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text != null) node.textContent = text;
+    return node;
+  };
+  const html = (markup) => {
+    const t = document.createElement('template');
+    t.innerHTML = markup;
+    return t.content.firstElementChild;
+  };
+
+  // WCAG contrast of two rgb() strings.
+  const rgb = (s) => s.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number);
+  const lum = (c) =>
+    c
+      .map((v) => {
+        v /= 255;
+        return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      })
+      .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const ratio = (a, b) => {
+    const [x, y] = [lum(rgb(a)), lum(rgb(b))].sort((p, q) => q - p);
+    return (x + 0.05) / (y + 0.05);
+  };
+  const hex = (s) => '#' + rgb(s).map((v) => v.toString(16).padStart(2, '0')).join('');
+
+  function card(p, featured) {
+    const article = el('article', featured ? 'card card--featured' : 'card');
+    const head = el('div', 'card__head');
+    if (p.image) {
+      const img = el('img', featured ? 'mark-img' : 'mark-img mark--m');
+      img.alt = '';
+      img.src = p.image;
+      img.addEventListener('error', () =>
+        img.replaceWith(Kit.createProjectMark(p.id, p.name, { className: featured ? '' : 'mark--m' })),
+      );
+      head.append(img);
+    } else {
+      const mark = Kit.createProjectMark(p.id, p.name, { className: featured ? '' : 'mark--m' });
+      if (p.status.kind === 'archived') mark.classList.add('mark--muted');
+      head.append(mark);
+    }
+    const titles = el('div', 'card__titles');
+    const h = el('h3', 'card__name');
+    const a = el('a', 'card__link data', p.name);
+    a.href = '#';
+    a.dir = 'auto';
+    h.append(a);
+    const line = el('div', 'status-line');
+    line.append(Kit.createStatusChip(p.status));
+    if (p.note) line.append(el('span', 'status-note', p.note));
+    titles.append(h, line);
+    head.append(titles);
+    article.append(head);
+    if (p.summary) {
+      const s = el('p', 'card__summary', p.summary);
+      s.dir = 'auto';
+      article.append(s);
+    }
+    if (p.audience) {
+      const au = el('p', 'card__audience');
+      au.dir = 'auto';
+      au.append(el('b', null, 'For '), document.createTextNode(p.audience));
+      article.append(au);
+    }
+    if (p.tags && p.tags.length) {
+      const foot = el('div', 'card__foot');
+      p.tags.forEach((t) => foot.append(el('span', 'tag', t)));
+      article.append(foot);
+    }
+    return article;
+  }
+
+  function fill(scope, theme) {
+    scope.querySelector('[data-theme-name]').textContent =
+      theme === 'light'
+        ? 'Light theme. Every value on this page comes from src/styles/tokens.css.'
+        : 'Dark theme: the same components with the dark values.';
+
+    // A span with its own class keeps it and holds the icon; a bare span becomes the icon.
+    scope.querySelectorAll('[data-icon]').forEach((n) => {
+      const svg = html(Kit.pixelIcon(n.dataset.icon));
+      if (n.className) n.append(svg);
+      else n.replaceWith(svg);
+    });
+    scope.querySelectorAll('[data-icon-btn]').forEach((n) => n.append(html(Kit.pixelIcon(n.dataset.iconBtn))));
+
+    // Colour roles with contrast measured on the rendered values.
+    const cs = getComputedStyle(scope);
+    const canvas = cs.getPropertyValue('--canvas').trim();
+    const probe = el('span');
+    scope.append(probe);
+    const resolve = (name) => {
+      probe.style.color = `var(${name})`;
+      return getComputedStyle(probe).color;
+    };
+    const roles = [
+      ['--canvas', 'page field'],
+      ['--surface', 'cards, controls'],
+      ['--surface-hover', 'card on hover'],
+      ['--sunk', 'install, tags, fields'],
+      ['--line', 'hairlines, card edge'],
+      ['--edge-strong', 'field edge, hover edge', '--surface', 3],
+      ['--ink', 'main text', '--canvas', 4.5],
+      ['--ink-2', 'quiet text', '--surface', 4.5],
+      ['--accent', 'main action', null],
+      ['--accent-ink', 'links, focus', '--canvas', 4.5],
+      ['--on-accent', 'text on accent', '--accent', 4.5],
+      ['--accent-wash', 'fact plates'],
+      ['--released', 'ready to use', '--released-wash', 3],
+      ['--beta', 'in beta', '--beta-wash', 3],
+      ['--in-development', 'in development', '--in-development-wash', 3],
+      ['--archived', 'archived', '--archived-wash', 3],
+    ];
+    const swatches = scope.querySelector('[data-swatches]');
+    roles.forEach(([name, use, against, min]) => {
+      const value = resolve(name);
+      const box = el('div', 'kit-swatch');
+      const chip = el('i');
+      chip.style.background = value;
+      box.append(chip, el('span', 't-label t-strong', name.slice(2)), el('span', 't-label t-quiet', `${hex(value)}, ${use}`));
+      if (against) {
+        const r = ratio(value, resolve(against));
+        box.append(el('span', 't-label t-quiet', `${r.toFixed(2)}:1 on ${against.slice(2)} ${r >= min ? 'passes' : 'FAILS'} ${min}:1`));
+      }
+      swatches.append(box);
+    });
+    probe.remove();
+    void canvas;
+
+    // Buttons in every state.
+    const states = scope.querySelector('[data-states]');
+    const variants = [
+      ['btn btn--primary', 'Get started'],
+      ['btn btn--secondary', 'Open docs'],
+      ['btn', 'Copy'],
+      ['btn btn--quiet', 'All projects'],
+    ];
+    const stateNames = [
+      ['', 'rest'],
+      ['is-hover', 'hover'],
+      ['is-focus', 'focus'],
+      ['is-active', 'pressed'],
+      ['disabled', 'disabled'],
+    ];
+    variants.forEach(([cls, label]) => {
+      stateNames.forEach(([state, name]) => {
+        const cell = el('div');
+        const b = el('button', `${cls} ${state === 'disabled' ? '' : state}`.trim(), label);
+        b.type = 'button';
+        if (state === 'disabled') b.disabled = true;
+        cell.append(el('span', 't-label t-quiet', `${cls.replace('btn btn--', '').replace('btn', 'plain')}, ${name}`), b);
+        states.append(cell);
+      });
+    });
+    [['', 'rest'], ['is-hover', 'hover'], ['is-focus', 'focus']].forEach(([state, name]) => {
+      const cell = el('div');
+      const b = el('button', `btn btn--secondary btn--icon ${state}`.trim());
+      b.type = 'button';
+      b.setAttribute('aria-label', 'Switch to dark theme');
+      b.append(html(Kit.pixelIcon(theme === 'light' ? 'moon' : 'sun')));
+      cell.append(el('span', 't-label t-quiet', `icon, ${name}`), b);
+      states.append(cell);
+    });
+    [['', 'rest'], ['is-hover', 'hover'], ['is-focus', 'focus']].forEach(([state, name]) => {
+      const cell = el('div');
+      const a = el('a', `link ${state}`.trim(), 'CLI reference');
+      a.href = '#';
+      cell.append(el('span', 't-label t-quiet', `link, ${name}`), a);
+      states.append(cell);
+    });
+
+    // Status for every value.
+    const statuses = scope.querySelector('[data-statuses]');
+    [
+      [{ kind: 'released', label: 'Ready to use' }, 'Version 0.78.0'],
+      [{ kind: 'beta', label: 'In beta' }, 'Linux pilot'],
+      [{ kind: 'in_development', label: 'In development' }, 'In final testing, not on sale yet'],
+      [{ kind: 'archived', label: 'Archived' }, ''],
+      [{ kind: 'other', label: 'sunset_2027' }, ''],
+      [{ kind: 'other', label: 'deprecated_and_replaced_by_the_next_major_version_of_this_project' }, 'Shown as given'],
+    ].forEach(([status, note]) => {
+      const line = el('div', 'status-line');
+      line.append(Kit.createStatusChip(status));
+      if (note) line.append(el('span', 'status-note', note));
+      statuses.append(line);
+    });
+
+    // Marks.
+    const sizes = scope.querySelector('[data-mark-sizes]');
+    ['mark--s', 'mark--m', '', 'mark--xl'].forEach((cls) => {
+      const host = el('span', 'mark-host');
+      host.append(Kit.createProjectMark('soup-cli', 'Soup CLI', { className: cls }));
+      sizes.append(host);
+    });
+    const muted = el('span', 'mark-host');
+    const mm = Kit.createProjectMark('acme-07', 'Acme Cache 7');
+    mm.classList.add('mark--muted');
+    muted.append(mm);
+    sizes.append(muted);
+    ['Soup', 'Acme Labs'].forEach((company) => {
+      const host = el('span', 'mark-host');
+      host.title = `Company mark: ${company}`;
+      host.append(html(Kit.companyMarkSVG(company)));
+      sizes.append(host);
+    });
+    const img = el('img', 'mark-img');
+    img.alt = '';
+    img.src = '../public/images/soup-wall-mark.svg';
+    sizes.append(img);
+
+    const marks = scope.querySelector('[data-marks]');
+    KitData.markIds.forEach(([id, name]) => {
+      const f = el('figure', 'mark-host');
+      f.append(Kit.createProjectMark(id, name, { className: 'mark--m' }), el('figcaption', 't-label t-quiet data', id));
+      marks.append(f);
+    });
+
+    // Cards.
+    const cards = scope.querySelector('[data-cards]');
+    cards.append(card(KitData.featured, true));
+    KitData.compact.forEach((p) => cards.append(card(p, false)));
+
+    // Install blocks.
+    const installs = scope.querySelector('[data-installs]');
+    installs.append(Kit.createInstallBlock(KitData.featured.install));
+    installs.append(Kit.createInstallBlock('pip install acme-02'));
+    installs.append(
+      Kit.createInstallBlock(
+        'docker run --rm -it -v "$PWD:/work" ghcr.io/example/very-long-image-name-without-any-spaces:2026.11.28-nightly-build',
+      ),
+    );
+
+    // Numbers.
+    const sample = scope.querySelector('[data-pixnum-sample]');
+    sample.append(html(Kit.pixelNumberSVG(12, { className: 'is-entering' })), document.createTextNode(' of 40 ready to use today'));
+    const small = scope.querySelector('[data-pixnum-small]');
+    small.append(html(Kit.pixelNumberSVG(3)), document.createTextNode(' in beta, '), html(Kit.pixelNumberSVG(1)), document.createTextNode(' in development'));
+    const facts = scope.querySelector('[data-facts]');
+    const factsLarge = scope.querySelector('[data-facts-large]');
+    const fact = (h) => {
+      const li = el('li', 'fact');
+      li.append(el('span', 'fact__value data', h.value), el('span', 'fact__label data', h.label));
+      return li;
+    };
+    KitData.featured.highlights.forEach((h) => facts.append(fact(h)));
+    [
+      { value: '3.32 GB', label: 'peak video memory to fine-tune an 8B model' },
+      { value: '119.6 tok/s', label: 'training speed in that run' },
+    ].forEach((h) => factsLarge.append(fact(h)));
+
+    scope.querySelectorAll('[data-empty-mark]').forEach((n) => {
+      const m = html(Kit.emptyMarkSVG({ className: 'mark--m' }));
+      m.style.color = 'var(--edge-strong)';
+      n.replaceWith(m);
+    });
+
+    const icons = scope.querySelector('[data-icons]');
+    ['copy', 'check', 'search', 'external', 'back', 'close', 'sun', 'moon'].forEach((name) => {
+      icons.append(html(Kit.pixelIcon(name, 'icon icon--l')));
+      icons.append(html(Kit.pixelIcon(name)));
+    });
+  }
+
+  ['light', 'dark'].forEach((theme) => {
+    const scope = el('div', 'kit-theme');
+    scope.dataset.theme = theme;
+    scope.append(template.content.cloneNode(true));
+    root.append(scope);
+    fill(scope, theme);
+  });
+})();

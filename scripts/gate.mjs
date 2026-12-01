@@ -1,0 +1,315 @@
+// Repeats the judges' automatic gate (brief, section 4.1) and the robustness checks (4.2)
+// on the public data, the stress set and three generated sets, at the three judged widths.
+//
+//   npm run gate                 build, zip, check everything
+//   npm run gate -- --set stress only sets whose name contains "stress"
+//   npm run gate -- --no-build   reuse the current dist/
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { unzipSync } from 'fflate';
+import { chromium } from 'playwright';
+import { generateSets } from './gen-sets.mjs';
+import { inspectPage } from './gate-page.mjs';
+import { startServer } from './serve.mjs';
+import { zipFolder } from './zip.mjs';
+
+const VIEWPORTS = [
+  { width: 360, height: 800 },
+  { width: 768, height: 1024 },
+  { width: 1440, height: 900 },
+];
+const MAX_DIST = 15 * 1024 * 1024;
+const MAX_FIRST_LOAD = 1500 * 1024;
+const KNOWN_STATUS_WORDS = {
+  released: 'ready|released|available|stable|live|use today',
+  beta: 'beta|pilot|preview|testing',
+  in_development: 'development|progress|building|coming',
+  archived: 'archived|retired|no longer',
+};
+
+const args = process.argv.slice(2);
+const onlySet = args.includes('--set') ? args[args.indexOf('--set') + 1] : null;
+
+// ---------- report ----------
+
+const results = new Map(); // key → { level, check, set, page, widths, message }
+function record(level, check, set, page, width, message) {
+  const key = [level, check, set, page, message].join('\u0000');
+  const item = results.get(key) ?? { level, check, set, page, widths: [], message };
+  if (width && !item.widths.includes(width)) item.widths.push(width);
+  results.set(key, item);
+}
+
+function printReport(info) {
+  const items = [...results.values()];
+  const gateFirst = (a, b) => Number(b.check.startsWith('gate')) - Number(a.check.startsWith('gate'));
+  const fails = items.filter((i) => i.level === 'fail').sort(gateFirst);
+  const warns = items.filter((i) => i.level === 'warn');
+  const line = (i) =>
+    `  ${i.level.toUpperCase()} ${i.check} · ${i.set} · ${i.page}${i.widths.length ? ' @' + i.widths.join(',') : ''} · ${i.message}`;
+  const LIMIT = 40;
+  for (const list of [fails, warns]) {
+    list.slice(0, LIMIT).forEach((i) => console.log(line(i)));
+    if (list.length > LIMIT) console.log(`  … and ${list.length - LIMIT} more`);
+  }
+  console.log('');
+  for (const text of info) console.log(`  ${text}`);
+  const gateFails = fails.filter((i) => i.check.startsWith('gate')).length;
+  console.log(
+    `\n${fails.length ? 'FAILED' : 'PASSED'}: ${gateFails} gate failures, ${fails.length - gateFails} robustness failures, ${warns.length} warnings`,
+  );
+  return fails.length === 0;
+}
+
+// ---------- what each page must show, read straight from the raw data ----------
+
+const isText = (v) => (typeof v === 'string' && v.trim() !== '') || (typeof v === 'number' && Number.isFinite(v));
+const str = (v) => (isText(v) ? String(v).trim() : '');
+const list = (v) => (Array.isArray(v) ? v : []);
+const paragraphs = (v) => str(v).split(/\r?\n[ \t]*\r?\n/).map((p) => p.trim()).filter(Boolean);
+
+function linkExpectations(links, field) {
+  return list(links)
+    .filter((l) => l && typeof l === 'object')
+    .map((l) => str(l.label) || str(l.url))
+    .filter(Boolean)
+    .map((value) => ({ field, value }));
+}
+
+function homeExpectations(data) {
+  const company = data.company ?? {};
+  return [
+    { field: 'company name', value: str(company.name), check: 'gate #2' },
+    ...list(data.projects).map((p) => ({ field: `project name (${p.id})`, value: str(p.name) || p.id, check: 'gate #2' })),
+    { field: 'company tagline', value: str(company.tagline) },
+    ...paragraphs(company.about).map((value) => ({ field: 'company about', value })),
+    { field: 'company email', value: str(company.contact?.email) },
+    ...linkExpectations(company.links, 'company link'),
+  ].filter((e) => e.value);
+}
+
+function projectExpectations(p, data, siteDir, baseUrl) {
+  const byId = new Map(list(data.projects).map((x) => [x.id, x]));
+  const out = [
+    { field: 'name', value: str(p.name) || p.id, check: 'gate #3' },
+    { field: 'summary', value: str(p.summary), check: 'gate #3' },
+  ];
+  for (const field of ['tagline', 'audience', 'status_note', 'category', 'license', 'install']) {
+    out.push({ field, value: str(p[field]) });
+  }
+  out.push(...paragraphs(p.description).map((value) => ({ field: 'description', value })));
+  out.push(...list(p.tags).filter(isText).map((value) => ({ field: 'tag', value: str(value) })));
+  out.push(...linkExpectations(p.links, 'link'));
+  for (const h of list(p.highlights)) out.push({ field: 'highlight value', value: str(h?.value) }, { field: 'highlight label', value: str(h?.label) });
+  for (const f of list(p.features)) out.push({ field: 'feature title', value: str(f?.title) }, { field: 'feature text', value: str(f?.text) });
+
+  const status = str(p.status);
+  const known = status.toLowerCase().replace(/[\s-]+/g, '_');
+  out.push(KNOWN_STATUS_WORDS[known] ? { field: `status ${status}`, pattern: KNOWN_STATUS_WORDS[known] } : { field: 'status', value: status });
+
+  const updated = str(p.updated);
+  if (updated) out.push({ field: 'updated', value: updated, selector: /^\d{4}-\d{2}-\d{2}$/.test(updated) ? `time[datetime="${updated}"]` : null });
+
+  const parent = str(p.parent);
+  if (parent && parent !== p.id && byId.has(parent)) out.push({ field: 'parent', value: str(byId.get(parent).name) || parent });
+  for (const child of list(data.projects).filter((c) => str(c.parent) === p.id && c.id !== p.id)) {
+    out.push({ field: 'child', value: str(child.name) || child.id, level: 'warn' });
+  }
+
+  const image = imageExpectation(str(p.image), siteDir, baseUrl);
+  if (image) out.push(image);
+  return out.filter((e) => e.value || e.pattern || e.imageSrc);
+}
+
+function imageExpectation(image, siteDir, baseUrl) {
+  if (!image) return null;
+  if (/^data:image\//i.test(image)) return { field: 'image', imageSrc: image };
+  let url;
+  try {
+    url = new URL(image, new URL('site.json', baseUrl));
+  } catch {
+    return null;
+  }
+  if (!/^https?:$/.test(url.protocol)) return null;
+  if (url.origin === new URL(baseUrl).origin) {
+    const file = join(siteDir, decodeURIComponent(url.pathname));
+    return existsSync(file) ? { field: 'image', imageSrc: url.href } : null; // a missing file may simply not show
+  }
+  return { field: 'image', value: url.host, selector: `a[href="${CSS_escape(url.href)}"]` };
+}
+
+const CSS_escape = (s) => s.replace(/["\\]/g, '\\$&');
+
+/** Distinctive texts of the public site.json; none may remain when other data is loaded. */
+function publicTexts(data) {
+  const c = data.company;
+  return [c.name, c.tagline, ...paragraphs(c.about), ...data.projects.flatMap((p) => [p.name, p.tagline, p.summary])]
+    .map(str)
+    .filter((s) => s.length >= 4);
+}
+
+function dataImageUrls(data, baseUrl) {
+  const urls = new Set();
+  for (const p of list(data.projects)) {
+    try {
+      if (str(p.image)) urls.add(new URL(str(p.image), new URL('site.json', baseUrl)).href);
+    } catch {
+      // not a URL, nothing will be requested
+    }
+  }
+  return urls;
+}
+
+// ---------- browser ----------
+
+async function openWidth(browser, viewport, baseUrl, allowedToFail) {
+  const context = await browser.newContext({ viewport });
+  const outside = [];
+  await context.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.hostname === '127.0.0.1') return route.continue();
+    outside.push(url.href);
+    return route.abort();
+  });
+  const page = await context.newPage();
+  let log;
+  page.on('pageerror', (error) => log.errors.push(error.message));
+  page.on('response', (response) => {
+    if (response.status() >= 400 && !allowedToFail.has(response.url())) log.failed.push(`${response.status()} ${response.url()}`);
+  });
+  page.on('requestfailed', (request) => {
+    const url = request.url();
+    if (!allowedToFail.has(url) && new URL(url).hostname === '127.0.0.1') log.failed.push(`${request.failure()?.errorText} ${url}`);
+  });
+  page.on('requestfinished', (request) => {
+    if (allowedToFail.has(request.url())) return;
+    log.sizes.push(request.sizes().then((s) => s.responseBodySize, () => 0));
+  });
+
+  async function visit(hash) {
+    log = { errors: [], failed: [], sizes: [], outside: [] };
+    outside.length = 0;
+    await page.goto('about:blank');
+    await page.goto(baseUrl + hash, { waitUntil: 'load' });
+    const rendered = await page
+      .waitForFunction(() => document.documentElement.dataset.state, null, { timeout: 10_000 })
+      .then(() => true, () => false);
+    if (rendered) {
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForFunction(() => [...document.images].every((img) => img.complete), null, { timeout: 10_000 }).catch(() => {});
+    }
+    const bytes = (await Promise.all(log.sizes)).reduce((a, b) => a + b, 0);
+    return { ...log, outside: [...outside], bytes, rendered };
+  }
+
+  return { page, visit, close: () => context.close() };
+}
+
+async function checkPage(tab, set, width, hash, label, options) {
+  const result = await tab.visit(hash);
+  const say = (level, check, message) => record(level, check, set.name, label, width, message);
+  if (!result.rendered) say('fail', 'gate #1', 'page did not finish rendering');
+  result.errors.forEach((e) => say('fail', 'gate #4', `uncaught error: ${e}`));
+  result.failed.forEach((f) => say('fail', 'gate #4', `failed request: ${f}`));
+  result.outside.forEach((u) => say('fail', 'gate #5', `request outside 127.0.0.1: ${u}`));
+  const { fails, warns } = await tab.page.evaluate(inspectPage, options);
+  fails.forEach((f) => say('fail', f.check, f.message));
+  warns.forEach((w) => say('warn', w.check, w.message));
+  return result;
+}
+
+// ---------- main ----------
+
+async function main() {
+  const root = process.cwd();
+  if (!args.includes('--no-build')) {
+    const build = spawnSync('npm', ['run', 'build'], { stdio: 'inherit', shell: true });
+    if (build.status !== 0) process.exit(1);
+  }
+  const info = [];
+
+  // Check 1 and 8: the archive and its size, unpacked the way the judges do it.
+  const fileCount = zipFolder(join(root, 'dist'), join(root, 'dist.zip'));
+  const siteDir = mkdtempSync(join(tmpdir(), 'gate-'));
+  const files = unzipSync(readFileSync(join(root, 'dist.zip')));
+  let distBytes = 0;
+  for (const [name, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(siteDir, name)), { recursive: true });
+    writeFileSync(join(siteDir, name), content);
+    distBytes += content.length;
+  }
+  if (!files['index.html']) record('fail', 'gate #1', 'dist.zip', '-', null, 'index.html is not at the root of the archive');
+  if (distBytes > MAX_DIST) record('fail', 'gate #8', 'dist.zip', '-', null, `dist is ${(distBytes / 1048576).toFixed(1)} MB, limit 15 MB`);
+  info.push(`dist: ${fileCount} files, ${(distBytes / 1024).toFixed(0)} KB (limit 15 MB)`);
+
+  const publicData = JSON.parse(readFileSync(join(root, 'public/site.json'), 'utf8'));
+  const sets = [
+    { name: 'public', data: publicData },
+    { name: 'stress', data: JSON.parse(readFileSync(join(root, 'tests/fixtures/site.stress.json'), 'utf8')) },
+    ...generateSets(),
+  ].filter((s) => !onlySet || s.name.includes(onlySet));
+  const forbidden = publicTexts(publicData);
+
+  const server = await startServer(siteDir);
+  const browser = await chromium.launch();
+  try {
+    for (const set of sets) {
+      writeFileSync(join(siteDir, 'site.json'), JSON.stringify(set.data));
+      const forbid = set.name === 'public' ? [] : forbidden;
+      const projects = list(set.data.projects);
+      const allowedToFail = dataImageUrls(set.data, server.url);
+      const started = Date.now();
+
+      await Promise.all(
+        VIEWPORTS.map(async (viewport) => {
+          const tab = await openWidth(browser, viewport, server.url, allowedToFail);
+          const width = viewport.width;
+          const home = await checkPage(tab, set, width, '#/', 'home', {
+            expect: homeExpectations(set.data),
+            forbid,
+            mode: 'home',
+          });
+          if (width === VIEWPORTS[0].width) {
+            info.push(`${set.name}: first load of home ${(home.bytes / 1024).toFixed(0)} KB (limit 1500 KB)`);
+            if (home.bytes > MAX_FIRST_LOAD) record('fail', 'gate #8', set.name, 'home', width, `first load is ${(home.bytes / 1024).toFixed(0)} KB`);
+          }
+          for (const p of projects) {
+            await checkPage(tab, set, width, `#/projects/${encodeURIComponent(p.id)}`, `#/projects/${p.id}`, {
+              expect: projectExpectations(p, set.data, siteDir, server.url),
+              forbid,
+              mode: 'project',
+            });
+          }
+          await tab.close();
+        }),
+      );
+      info.push(`${set.name}: home and ${projects.length} project pages × ${VIEWPORTS.length} widths in ${((Date.now() - started) / 1000).toFixed(0)} s`);
+    }
+
+    // Pages without data: an unknown project, a broken and a missing site.json.
+    const special = { name: 'states', data: { company: {}, projects: [] } };
+    writeFileSync(join(siteDir, 'site.json'), JSON.stringify(publicData));
+    const tab = await openWidth(browser, VIEWPORTS[0], server.url, new Set([`${server.url}site.json`]));
+    const notFound = { expect: [{ field: 'link back home', value: '', selector: 'a[href="#/"], a[href="./#/"], a[href="./"]' }], forbid: [], mode: 'project' };
+    await checkPage(tab, special, 360, '#/projects/no-such-project', 'unknown project', notFound);
+    for (const [label, write] of [
+      ['broken site.json', () => writeFileSync(join(siteDir, 'site.json'), '{"company": {"name": "Broken')],
+      ['missing site.json', () => rmSync(join(siteDir, 'site.json'))],
+    ]) {
+      write();
+      await checkPage(tab, special, 360, '#/', label, { expect: [{ field: 'error message', selector: 'h1', value: '' }], forbid: [], mode: 'project' });
+    }
+    await tab.close();
+    info.push('states: unknown project, broken site.json, missing site.json');
+  } finally {
+    await browser.close();
+    await server.close();
+    rmSync(siteDir, { recursive: true, force: true });
+  }
+
+  process.exit(printReport(info) ? 0 : 1);
+}
+
+await main();

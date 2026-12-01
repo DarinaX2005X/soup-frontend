@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kit</title>
+    <link rel="stylesheet" href="../src/styles/tokens.css" />
+    <link rel="stylesheet" href="../src/styles/base.css" />
+    <link rel="stylesheet" href="../src/styles/components.css" />
+    <style>
+      /* Fonts from the project folder (the site uses src/styles/fonts.css with /fonts/). */
+      @font-face {
+        font-family: 'Geologica';
+        font-weight: 100 900;
+        font-display: swap;
+        src: url('../public/fonts/geologica-latin.woff2') format('woff2');
+        unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
+          U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+      @font-face {
+        font-family: 'Geologica';
+        font-weight: 100 900;
+        font-display: swap;
+        src: url('../public/fonts/geologica-latin-ext.woff2') format('woff2');
+        unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF,
+          U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+      }
+      @font-face {
+        font-family: 'Geologica';
+        font-weight: 100 900;
+        font-display: swap;
+        src: url('../public/fonts/geologica-cyrillic.woff2') format('woff2');
+        unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+      }
+      @font-face {
+        font-family: 'Geologica';
+        font-weight: 100 900;
+        font-display: swap;
+        src: url('../public/fonts/geologica-cyrillic-ext.woff2') format('woff2');
+        unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+      }
+
+      /* Kit page only: the frame around the specimens. */
+      .kit-theme {
+        background: var(--canvas);
+        color: var(--ink);
+        padding-block: var(--s-8);
+      }
+      .kit-block {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-heading);
+        padding-block: var(--s-7);
+        box-shadow: inset 0 1px 0 var(--line);
+      }
+      .kit-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--s-4);
+      }
+      .kit-states {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: var(--s-4);
+        align-items: end;
+      }
+      .kit-states > div {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: var(--s-2);
+        min-width: 0;
+      }
+      .kit-role {
+        display: grid;
+        gap: var(--s-2);
+        padding-block: var(--s-4);
+        border-bottom: 1px solid var(--line);
+      }
+      @media (min-width: 1024px) {
+        .kit-role {
+          grid-template-columns: 220px 1fr;
+          gap: var(--s-5);
+          align-items: baseline;
+        }
+      }
+      .kit-swatches {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+        gap: var(--s-4);
+      }
+      .kit-swatch {
+        display: grid;
+        gap: var(--s-2);
+      }
+      .kit-swatch i {
+        display: block;
+        height: 48px;
+        border: 1px solid var(--line);
+      }
+      .kit-marks {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+        gap: var(--s-5) var(--s-4);
+      }
+      .kit-marks figure {
+        display: grid;
+        justify-items: start;
+        gap: var(--s-2);
+        min-width: 0;
+      }
+      .kit-cards .card--featured {
+        grid-column: 1 / -1;
+      }
+      .kit-cards > .card {
+        grid-column: span 4;
+      }
+      @media (min-width: 1024px) {
+        .kit-cards .card--featured {
+          grid-column: span 8;
+        }
+        .kit-cards > .card:not(.card--featured) {
+          grid-column: span 4;
+        }
+      }
+      @media (min-width: 640px) and (max-width: 1023px) {
+        .kit-cards > .card:not(.card--featured) {
+          grid-column: span 4;
+        }
+      }
+      .kit-split {
+        display: grid;
+        gap: var(--s-6);
+      }
+      @media (min-width: 1024px) {
+        .kit-split {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+      /* Static copies of interactive states, using the same tokens as components.css. */
+      .is-hover.btn {
+        --fill: var(--line);
+      }
+      .is-hover.btn--primary {
+        --fill: var(--accent-hover);
+      }
+      .is-hover.btn--secondary {
+        --fill: var(--surface-hover);
+        --edge: var(--edge-strong);
+      }
+      .is-hover.btn--quiet {
+        --fill: var(--sunk);
+      }
+      .is-hover.chip {
+        --edge: var(--edge-strong);
+      }
+      .is-hover.card {
+        --fill: var(--surface-hover);
+        --edge: var(--edge-strong);
+      }
+      .is-hover.link {
+        color: var(--accent-ink);
+        background-image: linear-gradient(var(--accent) 0 0);
+      }
+      .is-hover.field {
+        --edge: var(--ink-2);
+      }
+      .is-active {
+        transform: translateY(1px) scale(0.98);
+      }
+      .is-focus {
+        outline: 2px solid var(--focus);
+        outline-offset: 2px;
+      }
+      .is-focus.field {
+        outline: none;
+        --b: 2px;
+        --edge: var(--focus);
+      }
+      .hero-sample {
+        display: grid;
+        gap: var(--s-4);
+      }
+    </style>
+  </head>
+  <body>
+    <main id="kit"></main>
+
+    <template id="kit-content">
+      <div class="container">
+        <header class="stack" style="padding-bottom: var(--s-6)">
+          <h1 class="t-title">Kit</h1>
+          <p class="t-lead t-quiet t-reading" data-theme-name></p>
+        </header>
+
+        <section class="kit-block" aria-label="Type roles">
+          <h2 class="t-heading">Type roles</h2>
+          <div>
+            <div class="kit-role">
+              <span class="t-label t-quiet">display, 44 / 64 / 96, 650</span>
+              <p class="t-display">Acme Labs</p>
+            </div>
+            <div class="kit-role">
+              <span class="t-label t-quiet">title, 36 / 44 / 56, 650</span>
+              <p class="t-title">Soup CLI</p>
+            </div>
+            <div class="kit-role">
+              <span class="t-label t-quiet">heading, 24 / 28 / 32, 650</span>
+              <p class="t-heading">Ready to use today</p>
+            </div>
+            <div class="kit-role">
+              <span class="t-label t-quiet">subheading, 20, 650</span>
+              <p class="t-subheading">Layer streaming</p>
+            </div>
+            <div class="kit-role">
+              <span class="t-label t-quiet">lead, 18 / 20, 400</span>
+              <p class="t-lead t-reading">Open-source tools to teach, check, run and protect AI models on your own hardware.</p>
+            </div>
+            <div class="kit-role">
+              <span class="t-label t-quiet">body, 16, 400 / 650</span>
+              <p class="t-body t-reading">
+                A free command-line tool that teaches an open AI model a new skill from your own examples, on your own GPU or Mac.
+                <span class="t-strong">You get back a small add-on for the model</span> that you can run, share or export.
+              </p>
+            </div>
+            <div class="kit-role">
+              <span class="t-label t-quiet">label, 14, 400 / 650</span>
+              <p class="t-label">Version 0.78.0, <span class="t-strong">Apache-2.0</span>, updated 20 November 2026</p>
+            </div>
+            <div class="kit-role">
+              <span class="t-label t-quiet">code, 15, system mono</span>
+              <p class="t-code">pip install "soup-cli[train]"</p>
+            </div>
+            <div class="kit-role">
+              <span class="t-label t-quiet">scripts</span>
+              <div class="stack">
+                <p class="t-subheading" dir="auto">Қазақша әғқңөұүһі · Пример текста с ёлкой</p>
+                <p class="t-subheading" dir="auto">مرحبا بالعالم، هذا نص من اليمين إلى اليسار</p>
+                <p class="t-subheading" dir="auto">你好，世界。日本語のテキスト</p>
+                <p class="t-body" dir="auto">SuperlonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglongName</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="kit-block" aria-label="Colour roles">
+          <h2 class="t-heading">Colour roles</h2>
+          <div class="kit-swatches" data-swatches></div>
+        </section>
+
+        <section class="kit-block" aria-label="Buttons and links">
+          <h2 class="t-heading">Buttons and links</h2>
+          <div class="kit-states" data-states></div>
+          <p class="t-body t-reading">
+            Text links look like this: read the <a class="link" href="#">CLI reference</a> or open
+            <a class="link" href="#">GitHub<span data-icon="external"></span></a>. Long addresses wrap:
+            <a class="link" href="#">https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa</a>
+          </p>
+        </section>
+
+        <section class="kit-block" aria-label="Status">
+          <h2 class="t-heading">Status</h2>
+          <div class="stack" data-statuses></div>
+        </section>
+
+        <section class="kit-block" aria-label="Project marks">
+          <h2 class="t-heading">Project marks</h2>
+          <p class="t-body t-quiet t-reading">Built from id and name. Here: four sizes, an archived project, two company marks on the accent tile and a project image in the same tile. Hover a mark to see its second frame.</p>
+          <div class="kit-row" data-mark-sizes></div>
+          <div class="kit-marks" data-marks></div>
+        </section>
+
+        <section class="kit-block" aria-label="Project cards">
+          <h2 class="t-heading">Project cards</h2>
+          <div class="grid kit-cards" data-cards></div>
+        </section>
+
+        <section class="kit-block" aria-label="Install, search and filters">
+          <h2 class="t-heading">Install, search and filters</h2>
+          <div class="kit-split">
+            <div class="stack" data-installs></div>
+            <div class="stack">
+              <label class="field" data-field>
+                <span class="field__icon" data-icon="search"></span>
+                <span class="visually-hidden">Search projects</span>
+                <input class="field__input" type="search" placeholder="Search by name, task or tag" />
+              </label>
+              <label class="field is-focus">
+                <span class="field__icon" data-icon="search"></span>
+                <span class="visually-hidden">Search projects</span>
+                <input class="field__input" type="search" value="fine-tuning" />
+                <button class="btn btn--quiet btn--icon" type="button" aria-label="Clear search" data-icon-btn="close"></button>
+              </label>
+              <div class="cluster" role="group" aria-label="Filter by status">
+                <button class="chip" type="button" aria-pressed="true">All <span class="chip__count">40</span></button>
+                <button class="chip" type="button" aria-pressed="false">Ready to use <span class="chip__count">12</span></button>
+                <button class="chip is-hover" type="button" aria-pressed="false">In beta <span class="chip__count">9</span></button>
+                <button class="chip" type="button" aria-pressed="false">In development <span class="chip__count">14</span></button>
+                <button class="chip" type="button" aria-pressed="false">Archived <span class="chip__count">5</span></button>
+              </div>
+              <div class="cluster" aria-label="Tags">
+                <span class="tag">Fine-tuning</span><span class="tag">LoRA</span><span class="tag">CLI</span><span class="tag">Apple Silicon</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="kit-block" aria-label="Numbers">
+          <h2 class="t-heading">Numbers</h2>
+          <div class="hero-sample">
+            <span class="t-label t-quiet">pixel numerals, counted from the data</span>
+            <p class="t-display" data-pixnum-sample></p>
+          </div>
+          <div class="kit-split">
+            <div class="stack">
+              <span class="t-label t-quiet">pixel numerals at heading size</span>
+              <p class="t-heading" data-pixnum-small></p>
+            </div>
+            <div class="stack">
+              <span class="t-label t-quiet">facts (project highlights)</span>
+              <ul class="facts" data-facts></ul>
+              <ul class="facts facts--large" data-facts-large></ul>
+            </div>
+          </div>
+        </section>
+
+        <section class="kit-block" aria-label="Empty states">
+          <h2 class="t-heading">Empty states</h2>
+          <div class="kit-split">
+            <div class="empty">
+              <span data-empty-mark></span>
+              <h3 class="empty__title">No projects match “fine-tuning” in Archived</h3>
+              <p class="empty__text">Try another word or show every status.</p>
+              <div class="cluster"><button class="btn btn--secondary" type="button">Clear filters</button></div>
+            </div>
+            <div class="empty">
+              <span data-empty-mark></span>
+              <h3 class="empty__title">There is no project at this address</h3>
+              <p class="empty__text">It may have been renamed. Every project is listed on the home page.</p>
+              <div class="cluster"><a class="btn btn--primary" href="#"><span data-icon="back"></span>All projects</a></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="kit-block" aria-label="Icons">
+          <h2 class="t-heading">Icons</h2>
+          <div class="kit-row" data-icons></div>
+        </section>
+      </div>
+    </template>
+
+    <script src="./kit.js"></script>
+    <script src="./kit-data.js"></script>
+    <script src="./kit-page.js"></script>
+  </body>
+</html>

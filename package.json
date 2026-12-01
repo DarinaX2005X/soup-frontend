@@ -1,0 +1,23 @@
+{
+  "name": "trysoup-site",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "zip": "npm run build && node scripts/zip.mjs",
+    "gate": "node scripts/gate.mjs",
+    "lh": "node scripts/lh.mjs",
+    "serve": "node scripts/serve.mjs dist"
+  },
+  "devDependencies": {
+    "fflate": "^0.8.3",
+    "lighthouse": "^12.8.2",
+    "playwright": "1.65.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}

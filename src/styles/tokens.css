@@ -1,0 +1,235 @@
+/*
+  Design tokens. Every value the interface uses lives here; components and screens
+  only reference these names. Colours are measured in .vibemachina/DESIGN.md.
+
+  Themes: light by default, dark by system setting, and either one forced with
+  data-theme="light" | "dark" on <html> or on any element (the kit page uses that
+  to show both themes side by side).
+*/
+
+/* Colour values that the transitions in components.css animate. */
+@property --fill {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: transparent;
+}
+@property --edge {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: transparent;
+}
+
+:root {
+  /* Type */
+  --font-sans: 'Geologica', 'Geologica Fallback', system-ui, -apple-system, 'Segoe UI', 'Noto Sans',
+    'Noto Sans Arabic', 'Noto Sans CJK SC', sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  --w-regular: 400;
+  --w-strong: 650;
+
+  /* Type roles: size / line height / tracking. Phone values; larger screens below. */
+  --display-size: 44px;
+  --display-lh: 1;
+  --display-track: -0.035em;
+  --title-size: 36px;
+  --title-lh: 1.05;
+  --title-track: -0.03em;
+  --heading-size: 24px;
+  --heading-lh: 1.15;
+  --heading-track: -0.02em;
+  --subheading-size: 20px;
+  --subheading-lh: 1.25;
+  --subheading-track: -0.01em;
+  --lead-size: 18px;
+  --lead-lh: 1.45;
+  --body-size: 16px;
+  --body-lh: 1.55;
+  --label-size: 14px;
+  --label-lh: 1.4;
+  --code-size: 15px;
+  --code-lh: 1.5;
+
+  /* Spacing scale (4 px base) */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --s-8: 64px;
+  --s-9: 96px;
+  --s-10: 128px;
+
+  /* Spacing by relation */
+  --gap-inline: var(--s-2); /* controls that belong together */
+  --gap-stack: var(--s-4); /* items inside one group */
+  --gap-grid: var(--s-4); /* between cards, columns */
+  --pad-card: var(--s-4);
+  --space-section: var(--s-8); /* between page sections */
+  --space-heading: var(--s-5); /* section heading to its content */
+
+  /* Grid */
+  --content-max: 1200px;
+  --reading-max: 68ch;
+  --page-x: 16px;
+  --columns: 4;
+
+  /* Pixel corners: one step of the staircase. Small things, controls, cards. */
+  --notch-s: 2px;
+  --notch-m: 3px;
+  --notch-l: 4px;
+  --border: 1px;
+
+  /* Controls */
+  --control-h: 44px;
+  --field-h: 48px;
+  --pip: 6px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --t-press: 100ms;
+  --t-hover: 180ms;
+  --t-move: 280ms;
+  --sprite-frame: 260ms;
+
+  /* Project mark pigments: same in both themes, the tile carries its own light. */
+  --pigment-sprite: #fff7ec;
+
+  color-scheme: light;
+}
+
+/* Light theme (default) */
+:root,
+[data-theme='light'] {
+  --canvas: #f8f2e8;
+  --surface: #fdfbf7;
+  --surface-hover: #fbf6ee;
+  --sunk: #eee6dc;
+  --ink: #251c17;
+  --ink-2: #65584f;
+  --line: #dad1c6;
+  --edge-strong: #857970;
+  --accent: #b94d23;
+  --accent-hover: #a44120;
+  --accent-ink: #a33f1e;
+  --on-accent: #fffbf6;
+  --accent-wash: #f6e0d3;
+  --accent-shade: #7b290c;
+  --focus: #a33f1e;
+  --selection: #f2cdb9;
+
+  --released: #218a45;
+  --released-wash: #dbf5df;
+  --beta: #b36e0d;
+  --beta-wash: #fdefcf;
+  --in-development: #266ec3;
+  --in-development-wash: #e2eefe;
+  --archived: #79716c;
+  --archived-wash: #eae5e1;
+  --other-wash: #eae5e1;
+
+  color-scheme: light;
+}
+
+/* Dark theme: its own values, not an inversion. Warm black, cream ink. */
+[data-theme='dark'] {
+  --canvas: #140f0c;
+  --surface: #1e1815;
+  --surface-hover: #26201c;
+  --sunk: #0d0907;
+  --ink: #f0e8dc;
+  --ink-2: #b7ac9f;
+  --line: #352f2b;
+  --edge-strong: #736a63;
+  --accent: #e06e3f;
+  --accent-hover: #f0834e;
+  --accent-ink: #f08d5f;
+  --on-accent: #170c09;
+  --accent-wash: #3a2016;
+  --accent-shade: #672510;
+  --focus: #f08d5f;
+  --selection: #5a2c1a;
+
+  --released: #51c672;
+  --released-wash: #172c1c;
+  --beta: #efb146;
+  --beta-wash: #342611;
+  --in-development: #6fa7ee;
+  --in-development-wash: #19273a;
+  --archived: #8c857f;
+  --archived-wash: #272320;
+  --other-wash: #272320;
+
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --canvas: #140f0c;
+    --surface: #1e1815;
+    --surface-hover: #26201c;
+    --sunk: #0d0907;
+    --ink: #f0e8dc;
+    --ink-2: #b7ac9f;
+    --line: #352f2b;
+    --edge-strong: #736a63;
+    --accent: #e06e3f;
+    --accent-hover: #f0834e;
+    --accent-ink: #f08d5f;
+    --on-accent: #170c09;
+    --accent-wash: #3a2016;
+    --accent-shade: #672510;
+    --focus: #f08d5f;
+    --selection: #5a2c1a;
+
+    --released: #51c672;
+    --released-wash: #172c1c;
+    --beta: #efb146;
+    --beta-wash: #342611;
+    --in-development: #6fa7ee;
+    --in-development-wash: #19273a;
+    --archived: #8c857f;
+    --archived-wash: #272320;
+    --other-wash: #272320;
+
+    color-scheme: dark;
+  }
+}
+
+/* Tablet: 640 px and up */
+@media (min-width: 640px) {
+  :root {
+    --display-size: 64px;
+    --title-size: 44px;
+    --heading-size: 28px;
+    --lead-size: 20px;
+    --gap-grid: var(--s-5);
+    --pad-card: var(--s-5);
+    --space-section: var(--s-8);
+    --page-x: 32px;
+    --columns: 8;
+  }
+}
+
+/* Desktop: 1024 px and up */
+@media (min-width: 1024px) {
+  :root {
+    --display-size: 96px;
+    --display-lh: 0.96;
+    --title-size: 56px;
+    --heading-size: 32px;
+    --space-section: var(--s-9);
+    --space-heading: var(--s-6);
+    --page-x: 48px;
+    --columns: 12;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --t-press: 0ms;
+    --t-hover: 0ms;
+    --t-move: 0ms;
+  }
+}
