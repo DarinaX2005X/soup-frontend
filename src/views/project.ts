@@ -233,6 +233,13 @@ function pageEnd(site: Site, p: Project): HTMLElement {
   return h(
     'nav',
     { class: 'pp-end', 'aria-label': 'More projects' },
+    // Back on the left, where its arrow points; the next project on the right, ahead.
+    h(
+      'div',
+      { class: 'pp-end__all' },
+      h('p', { class: 't-label t-strong t-quiet' }, 'More from ', dataText('span', site.company.name)),
+      h('a', { class: 'btn btn--secondary', href: homeHref() }, icon('back'), count > 1 ? `All ${count} projects` : 'All projects'),
+    ),
     next &&
       h(
         'div',
@@ -240,12 +247,6 @@ function pageEnd(site: Site, p: Project): HTMLElement {
         h('h2', { class: 't-label t-strong t-quiet', id: 'pp-next' }, 'Next project'),
         nextCard(next),
       ),
-    h(
-      'div',
-      { class: 'pp-end__all' },
-      h('p', { class: 't-label t-strong t-quiet' }, 'More from ', dataText('span', site.company.name)),
-      h('a', { class: 'btn btn--secondary', href: homeHref() }, icon('back'), count > 1 ? `All ${count} projects` : 'All projects'),
-    ),
   );
 }
 

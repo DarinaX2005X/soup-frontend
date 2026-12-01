@@ -1,12 +1,12 @@
 // The header on every screen: the company's mark and name as the way home, and the theme
-// switch. Without data (the page that says the content did not load) only the switch is shown.
+// switch (system, light, dark). Without data (the page that says the content did not load) only the switch is shown.
 
 import type { Company } from '../data';
 import { dataText, h } from '../dom';
 import { companyMarkSVG } from '../kit';
 import { homeHref } from '../router';
 import { kitElement } from './kitDom';
-import { createThemeToggle } from './theme';
+import { createThemeSwitch } from './theme';
 
 export interface SiteHeader {
   element: HTMLElement;
@@ -19,7 +19,7 @@ export function createHeader(company: Company | null): SiteHeader {
   const element = h(
     'header',
     { class: 'site-header' },
-    h('div', { class: 'container site-header__bar' }, home, createThemeToggle()),
+    h('div', { class: 'container site-header__bar' }, home, createThemeSwitch()),
   );
   return {
     element,

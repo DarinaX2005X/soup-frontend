@@ -7,7 +7,8 @@
     <meta name="description" content="Every project of the company: what each one does, who it is for and whether you can use it today." />
     <title>Projects</title>
     <script>
-      // The theme the visitor picked last time, applied before the first paint (see src/shell/theme.ts).
+      // A theme the visitor picked (light or dark), applied before the first paint so the wrong
+      // theme never flashes. Nothing stored means: follow the system (see src/shell/theme.ts).
       try {
         var theme = localStorage.getItem('theme');
         if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;

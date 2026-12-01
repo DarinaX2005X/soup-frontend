@@ -24,7 +24,7 @@ export function projectCard(p: Project, parent: Project | null, wide = false): H
       h(
         'div',
         { class: 'card__titles' },
-        h('h3', { class: 'card__name home-card__name' }, dataText('a', p.name, { class: 'card__link', href: projectHref(p.id) })),
+        h('h4', { class: 'card__name home-card__name' }, dataText('a', p.name, { class: 'card__link', href: projectHref(p.id) })),
         h(
           'div',
           { class: 'status-line' },

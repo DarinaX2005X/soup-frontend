@@ -354,11 +354,11 @@
     column-gap: var(--gap-grid);
     align-items: start;
   }
-  .pp-end__next {
-    grid-column: 1 / span 6;
-  }
   .pp-end__all {
-    grid-column: 8 / span 5;
+    grid-column: 1 / span 5;
+  }
+  .pp-end__next {
+    grid-column: 7 / span 6;
   }
 }
 

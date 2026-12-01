@@ -19,6 +19,8 @@
 .card,
 .field,
 .install,
+.menu,
+.menu__item,
 .fact__value {
   --n: var(--notch-m);
   --b: 0px;
@@ -492,6 +494,80 @@
 }
 .chip .status__meter {
   --pip-on: var(--archived);
+}
+
+/* ---------- Menu: a few choices under a button (the theme switch) ----------
+   Markup: .menu-host > button[aria-haspopup=menu] + .px.menu[role=menu] >
+   button.menu__item[role=menuitemradio][aria-checked] (icon, .menu__label, .menu__check).
+   The menu opens under the button, aligned to its end edge, in two pixel steps. */
+
+.menu-host {
+  position: relative;
+  flex: none;
+}
+.menu {
+  --n: var(--notch-m);
+  --b: var(--border);
+  --fill: var(--surface);
+  --edge: var(--edge-strong);
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + var(--s-2));
+  inset-inline-end: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  padding: var(--s-1);
+}
+.menu[hidden] {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .menu:not([hidden]) {
+    animation: menu-open var(--t-hover) steps(3, jump-end) both;
+  }
+}
+@keyframes menu-open {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+}
+.menu__item {
+  --n: var(--notch-s);
+  --fill: transparent;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: var(--control-h);
+  padding: var(--s-2) var(--s-3);
+  border: 0;
+  color: var(--ink);
+  font-size: var(--body-size);
+  line-height: var(--body-lh);
+  font-weight: var(--w-regular);
+  text-align: start;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.menu__item:is(:hover, :focus-visible) {
+  --fill: var(--sunk);
+}
+.menu__item:active {
+  transform: translateY(1px);
+}
+.menu__item[aria-checked='true'] {
+  font-weight: var(--w-strong);
+}
+.menu__label {
+  flex: 1;
+  white-space: nowrap;
+}
+.menu__check {
+  visibility: hidden;
+  color: var(--accent-ink);
+}
+.menu__item[aria-checked='true'] .menu__check {
+  visibility: visible;
 }
 
 /* ---------- Search field ---------- */

@@ -285,47 +285,35 @@ body {
 /* ---------- Transitions between screens and themes (src/shell/navigation.ts, theme.ts) ---------- */
 
 @media (prefers-reduced-motion: no-preference) {
-  /* The new screen covers the old one in one short fade: no empty frame between them,
-     and the whole change takes the time of a hover. */
-  :root[data-transition='page']::view-transition-old(root) {
+  /* Screens and themes: the old page stands still and the new one is clipped to a front of
+     pixels growing from what was pressed. pixelFront.ts sets the clip for every frame and
+     ends the transition when the front has covered the window; this only holds it open. */
+  :root[data-transition]::view-transition-old(root) {
     animation: none;
   }
-  :root[data-transition='page']::view-transition-new(root) {
-    animation: screen-arrive var(--t-hover) var(--ease-out) both;
+  :root[data-transition]::view-transition-new(root) {
+    clip-path: inset(50%);
+    animation: front-hold 1200ms linear both;
   }
-  :root[data-transition='page']::view-transition-old(root),
-  :root[data-transition='page']::view-transition-new(root) {
+  :root[data-transition]::view-transition-old(root),
+  :root[data-transition]::view-transition-new(root) {
     mix-blend-mode: normal;
   }
   /* A project's mark travels between its card and its page, scaled as pixels, not blurred. */
   ::view-transition-group(project-mark) {
-    animation-duration: var(--t-hover);
+    animation-duration: var(--t-move);
     animation-timing-function: var(--ease-out);
   }
   ::view-transition-old(project-mark),
   ::view-transition-new(project-mark) {
     image-rendering: pixelated;
   }
-
-  /* The new theme is revealed from the switch's corner in pixel steps. */
-  :root[data-transition='theme']::view-transition-old(root) {
-    animation: none;
-  }
-  :root[data-transition='theme']::view-transition-new(root) {
-    animation: theme-reveal var(--t-move) steps(6, end) both;
-  }
 }
-@keyframes screen-arrive {
+@keyframes front-hold {
   from {
-    opacity: 0;
-    transform: translateY(var(--s-2));
-  }
-}
-@keyframes theme-reveal {
-  from {
-    clip-path: inset(0 0 100% 100%);
+    opacity: 1;
   }
   to {
-    clip-path: inset(0);
+    opacity: 1;
   }
 }

@@ -13,11 +13,11 @@ import {
   type Site,
 } from '../../data';
 import { dataText, h } from '../../dom';
-import { emptyMarkSVG, pixelIcon } from '../../kit';
+import { emptyMarkSVG, pixelIcon, statePictureSVG } from '../../kit';
 import { homeHref, parseHash } from '../../router';
 import { projectCard } from './card';
-import { renderSummary } from './summary';
-import { desktopSpans, kitNode, prefersLessMotion, projectCount } from './parts';
+import { groupHead } from './groupHead';
+import { desktopSpans, kitNode, projectCount } from './parts';
 
 type Filter = Required<ProjectFilter>;
 const NO_FILTER: Filter = { query: '', status: '', category: '', tag: '' };
@@ -27,8 +27,6 @@ const TOOLS_FROM = 4;
 
 export interface ProjectList {
   section: HTMLElement;
-  /** Scrolls to one readiness group, clearing filters first if they hide it. */
-  showGroup(key: string): void;
 }
 
 export function renderProjectList(site: Site): ProjectList {
@@ -41,6 +39,7 @@ export function renderProjectList(site: Site): ProjectList {
   const results = h('div', { class: 'home-results' });
   const showing = h('p', { class: 'home-showing t-body t-quiet', role: 'status' });
   const clearAll = h('button', { class: 'btn btn--quiet home-clear', type: 'button' }, kitNode(pixelIcon('close')), 'Clear filters');
+  const showingLine = h('div', { class: 'home-showing-line' }, showing, clearAll);
 
   // ---------- controls ----------
 
@@ -132,9 +131,10 @@ export function renderProjectList(site: Site): ProjectList {
 
     const shown = filterProjects(projects, filter);
     const filtered = isFiltered(filter);
-    showing.textContent = filtered
-      ? `Showing ${shown.length} of ${projectCount(projects.length)}`
-      : `Showing all ${projectCount(projects.length)}`;
+    // Unfiltered, the pressed "All" chip already says that everything is shown; the line
+    // speaks only when a filter hides something.
+    showing.textContent = filtered ? `Showing ${shown.length} of ${projectCount(projects.length)}` : '';
+    showingLine.classList.toggle('is-idle', !filtered);
     clearAll.hidden = !filtered;
 
     if (projects.length === 0) {
@@ -159,24 +159,22 @@ export function renderProjectList(site: Site): ProjectList {
 
   update();
 
-  function showGroup(key: string): void {
-    const find = () => [...results.querySelectorAll<HTMLElement>('.home-group')].find((g) => g.dataset.key === key);
-    if (!find()) set({ ...NO_FILTER });
-    const heading = find()?.querySelector<HTMLElement>('h2');
-    if (!heading) return;
-    heading.scrollIntoView({ behavior: prefersLessMotion() ? 'auto' : 'smooth', block: 'start' });
-    heading.focus({ preventScroll: true });
-  }
-
+  const groups = groupByStatus(projects).length;
   const section = h(
     'section',
-    { class: 'home-list container', id: 'projects', tabindex: '-1', 'aria-label': 'All projects' },
-    projects.length > 0 && renderSummary(projects, showGroup),
+    { class: 'home-list container', id: 'projects', tabindex: '-1', 'aria-labelledby': 'projects-title' },
+    h(
+      'div',
+      // The field clears around the heading, which stands where the first screen's light ends.
+      { class: 'home-list__intro', 'data-field': 'calm' },
+      h('h2', { class: 't-heading', id: 'projects-title' }, projects.length === 1 ? 'The project' : 'All projects'),
+      groups > 1 && h('p', { class: 't-lead t-quiet t-reading' }, 'Grouped by how ready they are to use, the most ready first.'),
+    ),
     tools,
-    showTools && h('div', { class: 'home-showing-line' }, showing, clearAll),
+    showTools && showingLine,
     results,
   );
-  return { section, showGroup };
+  return { section };
 }
 
 function groupSection(
@@ -188,22 +186,8 @@ function groupSection(
   return h(
     'section',
     { class: 'home-group', 'aria-labelledby': id, 'data-key': group.key },
-    h(
-      'div',
-      { class: 'home-group__head' },
-      h(
-        'h2',
-        { class: 'home-group__title t-heading', id, tabindex: '-1' },
-        dataText('span', group.label),
-        ' ',
-        h('span', { class: 't-quiet t-num' }, String(group.projects.length)),
-      ),
-    ),
-    h(
-      'ul',
-      { class: 'grid home-cards' },
-      cardItems(group.projects, byId),
-    ),
+    groupHead(group, id),
+    h('ul', { class: 'grid home-cards' }, cardItems(group.projects, byId)),
   );
 }
 
@@ -228,11 +212,12 @@ function cardItems(projects: Project[], byId: Map<string, Project>): HTMLElement
   ];
 }
 
+/** An empty list. A search or filter that found nothing shows the lens over nothing. */
 function emptyState(title: string, text: string, action?: HTMLElement): HTMLElement {
   return h(
     'div',
     { class: 'empty home-empty' },
-    kitNode(emptyMarkSVG({ className: 'mark--m home-empty__mark' })),
+    kitNode(action ? statePictureSVG('no-results', { className: 'pic--l' }) : emptyMarkSVG({ className: 'mark--m home-empty__mark' })),
     dataText('h2', title, { class: 'empty__title' }),
     h('p', { class: 'empty__text' }, text),
     action,

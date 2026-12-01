@@ -9,6 +9,7 @@
 
 import { projectHref } from '../router';
 import { reducedMotion } from './kitDom';
+import { startFront, type Front } from './pixelFront';
 
 /** The link the visitor followed: its href, and which of the links with that href it was. */
 interface Via {
@@ -25,6 +26,10 @@ export type Arrival = { kind: 'forward' } | { kind: 'history'; left: Left | null
 
 const leftScreens = new Map<string, Left>();
 let followed: Via | null = null;
+// The screen change: how long the front takes, the one running, and where it starts.
+const SCREEN_MS = 640;
+let screenFront: Front | null = null;
+let pressed: { x: number; y: number; at: number } | null = null;
 
 const screenKey = (hash: string) => (hash === '' || hash === '#' ? '#/' : hash);
 const linksTo = (href: string) => document.querySelectorAll<HTMLElement>(`#app a[href="${CSS.escape(href)}"]`);
@@ -40,6 +45,12 @@ export function watchNavigation(): void {
       const plain = event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
       if (!link || !plain) return;
       const href = link.getAttribute('href')!;
+      // The next screen grows from here: the pointer, or the middle of the link from a keyboard.
+      const box = link.getBoundingClientRect();
+      pressed =
+        event.detail > 0
+          ? { x: event.clientX, y: event.clientY, at: performance.now() }
+          : { x: box.left + box.width / 2, y: box.top + box.height / 2, at: performance.now() };
       // A link to the screen already shown does not change the hash, so nothing follows.
       if (screenKey(href) !== screenKey(location.hash)) followed = { href, index: [...linksTo(href)].indexOf(link) };
     },
@@ -96,12 +107,22 @@ export function createSkipLink(app: HTMLElement): HTMLAnchorElement {
   return link;
 }
 
+
+/** Where the next screen grows from: the point that was clicked, or the top corner. */
+function frontOrigin(): { x: number; y: number } {
+  const recent = pressed && performance.now() - pressed.at < 1500 ? pressed : null;
+  pressed = null;
+  return recent ?? { x: 0, y: 0 };
+}
+
 /**
- * Draws the next screen. With view transitions and motion allowed, the old screen fades out,
- * the new one rises in, the header stays still, and a project's mark travels between its
- * card and its page (`fromId`: project of the screen being left, `toId`: of the next one).
+ * Draws the next screen. With view transitions and motion allowed, the new screen grows over
+ * the old one as a front of pixels from what was clicked (pixelFront.ts), the header stays
+ * still, and a project's mark travels between its card and its page (`fromId`: project of
+ * the screen being left, `toId`: of the next one).
  */
 export function changeScreen(update: () => void, fromId: string | null, toId: string | null): void {
+  screenFront?.cancel();
   if (!document.startViewTransition || reducedMotion()) {
     update();
     return;
@@ -114,19 +135,25 @@ export function changeScreen(update: () => void, fromId: string | null, toId: st
   const header = document.querySelector<HTMLElement>('.site-header');
   const onScreen = () => (header?.getBoundingClientRect().bottom ?? 0) > 0;
   name(onScreen() ? header : null, 'site-header');
-  root.dataset.transition = 'page';
 
   let after: HTMLElement | null = null;
-  const transition = document.startViewTransition(() => {
-    name(before, '');
-    update();
-    after = toId ? heroMark() : fromId ? markNear(fromId) : null;
-    if (before) name(after, 'project-mark');
-    if (!onScreen()) name(header, '');
-  });
+  const { transition, front } = startFront(
+    'page',
+    () => {
+      name(before, '');
+      update();
+      after = toId ? heroMark() : fromId ? markNear(fromId) : null;
+      if (before) name(after, 'project-mark');
+      if (!onScreen()) name(header, '');
+    },
+    { ...frontOrigin(), duration: SCREEN_MS },
+  );
+  screenFront = front;
   transition.finished.finally(() => {
     name(after, '');
     name(header, '');
+    if (screenFront !== front) return;
+    screenFront = null;
     delete root.dataset.transition;
   });
 }

@@ -2,6 +2,7 @@ import './styles/main.css';
 import './shell/shell.css';
 import { findProject, loadSite, type LoadError, type Site } from './data';
 import { h, type View } from './dom';
+import { startPixelField, type PixelField } from './kit';
 import { startRouter, type Route } from './router';
 import { createEmptyGround, createFooter } from './shell/footer';
 import { createHeader } from './shell/header';
@@ -17,6 +18,13 @@ const root = document.documentElement;
 // behind every screen, including the one shown when the data did not load.
 const backdrop = h('div', { class: 'site-backdrop', 'aria-hidden': 'true' });
 document.body.prepend(backdrop);
+let field: PixelField | null = null;
+
+/** One field for the site; it is started again only when the company becomes known. */
+function startField(companyName: string): void {
+  field?.stop();
+  field = startPixelField(backdrop, { companyName });
+}
 
 function renderRoute(site: Site, route: Route): View {
   if (route.name === 'home') return renderHome(site);
@@ -47,6 +55,7 @@ function startSite(site: Site): void {
   document.body.prepend(createSkipLink(app), header.element);
   app.after(createFooter(site));
   describeSite(site);
+  startField(site.company.name);
   watchNavigation();
 
   let shownProject: string | null = null;
@@ -67,6 +76,7 @@ function startSite(site: Site): void {
       changeScreen(() => {
         draw();
         settle(arrival, app);
+        field?.redraw();
       }, shownProject, projectId);
     }
     shownProject = projectId;
@@ -90,6 +100,7 @@ function showLoadError(error: LoadError): void {
     return null;
   });
   show(view, '');
+  startField('');
   root.dataset.state = 'error';
 }
 

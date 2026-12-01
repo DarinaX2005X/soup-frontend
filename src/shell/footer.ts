@@ -2,20 +2,21 @@
 // name and its about text in full, its email and its links by kind. Every part appears only
 // when the data has it, so a company with nothing but a name still gets a finished footer.
 //
-// The kit's footer scene goes into the empty .site-footer__scene slot above the ground
-// (decorative, hidden from screen readers); until it is mounted the slot takes no space.
+// Above the ground the kit's footer scene: a strip of pixel ground with the company mark at
+// home and a few project marks walking across (decorative, hidden from screen readers).
 
-import { groupLinks, type Company, type Link, type Site } from '../data';
+import { groupLinks, type Company, type Link, type Project, type Site } from '../data';
 import { dataLink, dataText, h } from '../dom';
-import { companyMarkSVG, pixelIcon } from '../kit';
+import { companyMarkSVG, createFooterScene, pixelIcon } from '../kit';
 import { kitElement } from './kitDom';
 
 export function createFooter(site: Site): HTMLElement {
   const { company } = site;
-  return h(
+  const slot = sceneSlot();
+  const footer = h(
     'footer',
     { class: 'site-footer' },
-    sceneSlot(),
+    slot,
     h(
       'div',
       { class: 'site-footer__ground' },
@@ -38,11 +39,30 @@ export function createFooter(site: Site): HTMLElement {
       ),
     ),
   );
+  slot.append(createFooterScene({ companyName: company.name, walkers: walkers(site.projects), listenOn: footer }));
+  return footer;
+}
+
+/**
+ * Up to five projects walk: featured ones first, then those ready to use, then the rest in
+ * list order. Archived projects walk only when there is nothing else.
+ */
+function walkers(projects: Project[]): Project[] {
+  const live = projects.filter((p) => p.status.kind !== 'archived');
+  const pool = live.length > 0 ? live : projects;
+  const rank = (p: Project) => (p.featured ? 0 : p.status.kind === 'released' ? 1 : 2);
+  return pool
+    .map((p, i) => ({ p, i }))
+    .sort((a, b) => rank(a.p) - rank(b.p) || a.i - b.i)
+    .slice(0, 5)
+    .map(({ p }) => p);
 }
 
 /** The same ground without content, for the screen where the data did not load. */
 export function createEmptyGround(): HTMLElement {
-  return h('div', { class: 'site-footer', 'aria-hidden': 'true' }, sceneSlot(), h('div', { class: 'site-footer__ground' }));
+  const slot = sceneSlot();
+  slot.append(createFooterScene({ walkers: [] }));
+  return h('div', { class: 'site-footer', 'aria-hidden': 'true' }, slot, h('div', { class: 'site-footer__ground' }));
 }
 
 function sceneSlot(): HTMLElement {

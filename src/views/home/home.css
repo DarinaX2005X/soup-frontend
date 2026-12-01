@@ -6,7 +6,7 @@
 /* ---------- First screen ---------- */
 
 /* The company, centred. It leaves the top of the project list in view, so the page
-   invites a scroll. The empty field layer is filled by the kit's pixel field. */
+   invites a scroll. data-field marks it for the pixel field behind the page. */
 .home-hero {
   position: relative;
   isolation: isolate;
@@ -16,17 +16,21 @@
   min-height: min(calc(100svh - var(--s-10) - var(--s-9)), calc(6 * var(--s-10)));
   padding-block: var(--s-7);
 }
-.home-hero__field {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
+/* Until the window is wide enough to leave room beside the text, the company's sprite in
+   the field stands under it: room for it there. */
+@media (max-width: 1199px) {
+  .home-hero {
+    padding-block-end: calc(var(--s-10) + var(--s-9) + var(--s-2));
+  }
 }
 .home-hero__text {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--s-5);
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
   text-align: center;
 }
 .home-hero__text h1 {
@@ -40,76 +44,6 @@
   margin-top: var(--s-3);
 }
 
-/* ---------- Readiness, the opening of the list ---------- */
-
-/* One block per readiness in the data: its count in pixel digits, the status plate, and
-   what it means. All blocks are the same quiet surface; the colour stays in the plate. */
-.home-states {
-  padding-block: var(--s-6) var(--s-7);
-}
-.home-state {
-  --n: var(--notch-l);
-  --b: var(--border);
-  --fill: var(--surface);
-  --edge: var(--line);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--s-3);
-  width: 100%;
-  height: 100%;
-  min-width: 0;
-  padding: var(--pad-card);
-  border: 0;
-  color: inherit;
-  text-align: start;
-}
-.home-state:hover {
-  --fill: var(--surface-hover);
-  --edge: var(--edge-strong);
-}
-.home-state:active {
-  transform: translateY(1px);
-}
-.home-state__head {
-  /* The status plate on top, its count right under it: the same order at every width. */
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--s-2);
-  min-width: 0;
-}
-.home-state__count {
-  white-space: nowrap;
-}
-.home-state__count .pixnum {
-  margin-inline-end: var(--s-1);
-}
-.home-state__meaning {
-  color: var(--ink-2);
-  overflow-wrap: anywhere;
-}
-.home-state:hover .home-state__meaning {
-  color: var(--ink);
-}
-/* First visit only: the digits assemble pixel by pixel, row by row, onto their shadow.
-   The pixels drop into place without fading, so a count reads in every frame, and the
-   whole count settles in about half a second. Reduced motion: the finished digits. */
-@media (prefers-reduced-motion: no-preference) {
-  .home-state .pixnum.is-entering rect {
-    animation: home-drop var(--t-move) steps(2, jump-end) both;
-    animation-delay: calc(var(--i) * var(--t-press) / 16);
-  }
-  .home-state .pixnum.is-entering .pixnum__shade rect {
-    animation: none;
-  }
-}
-@keyframes home-drop {
-  from {
-    transform: translateY(-2px);
-  }
-}
-
 /* ---------- Search and filters ---------- */
 
 .home-list {
@@ -120,6 +54,16 @@
 }
 .home-list:focus-visible {
   outline: none;
+}
+
+/* The way into the list: what it is and in which order it goes, then search and filters. */
+.home-list__intro {
+  display: flex;
+  align-self: flex-start;
+  max-width: 100%;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin-block: var(--s-6) var(--space-heading);
 }
 
 .home-tools {
@@ -166,6 +110,11 @@
   min-height: var(--control-h);
   margin-block: var(--s-4) var(--s-6);
 }
+/* Nothing filtered: the line is empty and takes only the gap above the first group. */
+.home-showing-line.is-idle {
+  min-height: 0;
+  margin-block: 0 var(--s-7);
+}
 .home-clear {
   padding-inline: var(--s-3);
 }
@@ -196,15 +145,37 @@
   scroll-margin-top: var(--s-5);
 }
 
+/* The picture of the readiness beside its name, how many projects have it, and one line
+   on what it means for the reader. The colour stays in the picture and the status plates. */
 .home-group__head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  margin-bottom: var(--space-heading);
+}
+.home-group__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  min-width: 0;
+}
+.home-group__line {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--s-2) var(--s-5);
-  margin-bottom: var(--space-heading);
+  gap: 0 var(--s-3);
+  min-width: 0;
+}
+.home-group__count {
+  white-space: nowrap;
+}
+@media (min-width: 640px) {
+  .home-group__head {
+    gap: var(--s-5);
+  }
 }
 
-:is(.home-cards, .home-states) > li {
+.home-cards > li {
   grid-column: 1 / -1;
   display: flex;
   min-width: 0;
@@ -212,27 +183,27 @@
 .home-cards > li > .card {
   flex: 1;
 }
-/* Spans are chosen in list.ts and summary.ts so that every row is full: data-tablet of 8 columns,
+/* Spans are chosen in list.ts so that every row is full: data-tablet of 8 columns,
    data-desk of 12. */
 @media (min-width: 640px) {
-  :is(.home-cards, .home-states) > li {
+  .home-cards > li {
     grid-column: span 4;
   }
-  :is(.home-cards, .home-states) > li[data-tablet='8'] {
+  .home-cards > li[data-tablet='8'] {
     grid-column: 1 / -1;
   }
 }
 @media (min-width: 1024px) {
-  :is(.home-cards, .home-states) > li[data-desk='3'] {
+  .home-cards > li[data-desk='3'] {
     grid-column: span 3;
   }
-  :is(.home-cards, .home-states) > li[data-desk='4'] {
+  .home-cards > li[data-desk='4'] {
     grid-column: span 4;
   }
-  :is(.home-cards, .home-states) > li[data-desk='6'] {
+  .home-cards > li[data-desk='6'] {
     grid-column: span 6;
   }
-  :is(.home-cards, .home-states) > li[data-desk='12'] {
+  .home-cards > li[data-desk='12'] {
     grid-column: 1 / -1;
   }
 }

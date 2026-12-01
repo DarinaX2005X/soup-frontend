@@ -164,11 +164,40 @@
       const cell = el('div');
       const b = el('button', `btn btn--secondary btn--icon ${state}`.trim());
       b.type = 'button';
-      b.setAttribute('aria-label', 'Switch to dark theme');
-      b.append(html(Kit.pixelIcon(theme === 'light' ? 'moon' : 'sun')));
+      b.setAttribute('aria-label', 'Copy');
+      b.append(html(Kit.pixelIcon('copy')));
       cell.append(el('span', 't-label t-quiet', `icon, ${name}`), b);
       states.append(cell);
     });
+    // The theme switch: one button showing the theme in use, and its open menu.
+    {
+      const cell = el('div');
+      cell.style.minHeight = '210px';
+      const host = el('div', 'menu-host');
+      const b = el('button', 'btn btn--secondary btn--icon');
+      b.type = 'button';
+      b.setAttribute('aria-label', 'Colour theme: Same as system');
+      b.setAttribute('aria-haspopup', 'menu');
+      b.setAttribute('aria-expanded', 'true');
+      b.append(html(Kit.pixelIcon('auto')));
+      const menu = el('div', 'px menu');
+      menu.setAttribute('role', 'menu');
+      menu.setAttribute('aria-label', 'Colour theme');
+      menu.style.insetInlineEnd = 'auto';
+      menu.style.insetInlineStart = '0';
+      [['system', 'auto', 'Same as system'], ['light', 'sun', 'Light'], ['dark', 'moon', 'Dark']].forEach(([v, icon, text], i) => {
+        const item = el('button', `px menu__item${i === 1 ? ' is-hover' : ''}`);
+        item.type = 'button';
+        item.setAttribute('role', 'menuitemradio');
+        item.setAttribute('aria-checked', String(v === 'system'));
+        item.tabIndex = -1;
+        item.append(html(Kit.pixelIcon(icon)), el('span', 'menu__label', text), html(Kit.pixelIcon('check', 'icon menu__check')));
+        menu.append(item);
+      });
+      host.append(b, menu);
+      cell.append(el('span', 't-label t-quiet', 'theme, open'), host);
+      states.append(cell);
+    }
     [['', 'rest'], ['is-hover', 'hover'], ['is-focus', 'focus']].forEach(([state, name]) => {
       const cell = el('div');
       const a = el('a', `link ${state}`.trim(), 'CLI reference');
@@ -304,7 +333,7 @@
     });
 
     const icons = scope.querySelector('[data-icons]');
-    ['copy', 'check', 'search', 'external', 'back', 'close', 'sun', 'moon'].forEach((name) => {
+    ['copy', 'check', 'search', 'external', 'back', 'close', 'sun', 'moon', 'auto'].forEach((name) => {
       icons.append(html(Kit.pixelIcon(name, 'icon icon--l')));
       icons.append(html(Kit.pixelIcon(name)));
     });

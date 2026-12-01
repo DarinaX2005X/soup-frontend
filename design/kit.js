@@ -12,6 +12,8 @@ const ICONS = {
   close: ['##....##', '.##..##.', '..####..', '...##...', '...##...', '..####..', '.##..##.', '##....##'],
   sun: ['...#....', '.#...#..', '..###...', '#.###.#.', '..###...', '.#...#..', '...#....', '........'],
   moon: ['..###...', '.##.....', '##......', '##......', '##.....#', '###...##', '.######.', '..####..'],
+  // Half light, half dark: the theme follows the system.
+  auto: ['..####..', '.###..#.', '####...#', '####...#', '####...#', '####...#', '.###..#.', '..####..'],
 }         ;
 
                                           
@@ -749,8 +751,9 @@ function statePictureSVG(kind             , options                 = {})       
 //   fades out around them, so text always stands on a clear field;
 // - a "horizon" region (data-field="horizon", the footer scene): a glow rising from its
 //   bottom line;
-// - the pointer: it pushes the pixels aside, a clearing under it and a ring of grown squares
-//   in the accent around it; the company sprite hops when the pointer comes near it.
+// - the pointer: a small ring of lit squares in the accent breathes around it, and where it
+//   moves it leaves a short trail of squares that shrink back into the field; the company
+//   sprite hops when the pointer comes near it.
 //
 // It starts after the page is idle, draws about 20 frames a second, stops on a hidden tab and
 // when its host is off screen, and under prefers-reduced-motion draws still frames only.
@@ -764,8 +767,10 @@ const QUIET = 0.26; // how much field remains far from the loud regions
 const FALLOFF = 320; // px over which a loud region fades out above and below
 const CALM_PAD = 16; // px of clear field around a calm region
 const CALM_FADE = 140; // px over which the field returns after that
-const LENS = 96; // px, radius of the clearing around the pointer
-const RING = 22; // px, half width of the ring around it
+const LENS = 26; // px, radius of the ring around the pointer at rest
+const RING = 6; // px, half width of that ring
+const TRAIL_MS = 520; // how long a square lit by the passing pointer takes to fade
+const TRAIL_R = 11; // px, reach of one trail point
 const FRAME_MS = 50;
 const SPRITE_STEP_MS = 900;
 
@@ -831,6 +836,7 @@ function startPixelField(host             , options                    = {})    
   let visible = true;
   let stopped = false;
   let pointer                                  = null;
+  const trail                                              = [];
   let hopUntil = 0;
   const started = performance.now();
 
@@ -923,14 +929,34 @@ function startPixelField(host             , options                    = {})    
     let spriteBottom = 0;
     if (sprite && home) {
       const b = home;
-      sc = Math.max(3, Math.round(Math.min(cols, (b.bottom - b.top) / cell) * 0.065));
+      const full = Math.max(3, Math.round(Math.min(cols, (b.bottom - b.top) / cell) * 0.065));
       spriteBottom = Math.floor(b.bottom / cell);
-      if (width < 640) {
-        // On a phone the text takes the width: the sprite stands under it, cut by the edge.
-        const under = calms.find((c) => c.top >= b.top && c.bottom <= b.bottom);
-        sx0 = cols - Math.round(5.6 * sc);
-        sy0 = under ? Math.round(under.bottom / cell) + 2 : spriteBottom - Math.round(6 * sc);
-      } else {
+      // The sprite stands where the text leaves room: beside it at the right edge, cut by the
+      // edge, or under it when the text takes the width (phones, tablets, a long name). It
+      // shrinks to fit before it moves, and never stands in the clear field around the text.
+      const text = calms.find((c) => c.top >= b.top && c.bottom <= b.bottom);
+      const clear = (CALM_PAD + 2 * cell) / cell;
+      const roomRight = text ? (b.right - text.right) / cell : cols;
+      const roomBelow = text ? (b.bottom - text.bottom) / cell : 0;
+      let placed = false;
+      for (let s = full; s >= 2 && !placed; s--) {
+        if (roomRight >= 5.2 * s + clear) {
+          sc = s;
+          sx0 = Math.round(b.right / cell) - Math.round(5.2 * s);
+          sy0 = spriteBottom - Math.round(8.4 * s);
+          placed = true;
+        }
+      }
+      for (let s = full; s >= 2 && !placed; s--) {
+        if (text && roomBelow >= 7 * s + 2) {
+          sc = s;
+          sx0 = cols - Math.round(5.6 * s);
+          sy0 = Math.round(text.bottom / cell) + 2;
+          placed = true;
+        }
+      }
+      if (!placed) {
+        sc = 2;
         sx0 = Math.round(b.right / cell) - Math.round(5.2 * sc);
         sy0 = spriteBottom - Math.round(8.4 * sc);
       }
@@ -946,6 +972,10 @@ function startPixelField(host             , options                    = {})    
     }
 
     const lensOn = pointer !== null && !still && finePointer.matches;
+    const lensR = LENS + 4 * Math.sin(t * 4.2);
+    while (trail.length && now - trail[0].at > TRAIL_MS) trail.shift();
+    let reach = lensR + 3 * RING;
+    if (pointer) for (const p of trail) reach = Math.max(reach, Math.abs(p.x - pointer.x) + TRAIL_R, Math.abs(p.y - pointer.y) + TRAIL_R);
     const calmFade = Math.min(CALM_FADE, width * 0.12);
     const n1 = t * 0.05;
     const n2 = t * 0.035;
@@ -982,6 +1012,7 @@ function startPixelField(host             , options                    = {})    
         // A halftone gradient: smooth masses, the texture only roughens their edges.
         const m = Math.min(1, mass);
         let v = amp * (0.2 * n * n + m * (0.78 + 0.32 * (n - 0.5)));
+        let spr = 0; // the company sprite: it keeps its full shape outside the text's own box
 
         if (grid) {
           // The sprite stands in a clearing of its own, so its silhouette reads.
@@ -993,8 +1024,8 @@ function startPixelField(host             , options                    = {})    
             // The sprite belongs to its region: nothing of it below the region's bottom.
           } else if (gx >= -1 && gx <= 7 && gy >= -1 && gy <= 7) v *= 1 - 0.85 * sprLoud;
           if (r < spriteBottom) {
-            if (gx >= 0 && gx < 7 && gy >= 0 && gy < 7 && grid[gy][gx]) v = Math.max(v, 0.9 * sprLoud);
-            else if (sx >= 0 && sx < 7 && sy >= 0 && sy < 7 && grid[sy][sx]) v = Math.max(v, 0.45 * sprLoud);
+            if (gx >= 0 && gx < 7 && gy >= 0 && gy < 7 && grid[gy][gx]) spr = 0.9 * sprLoud;
+            else if (sx >= 0 && sx < 7 && sy >= 0 && sy < 7 && grid[sy][sx]) spr = 0.45 * sprLoud;
           }
         }
 
@@ -1008,23 +1039,29 @@ function startPixelField(host             , options                    = {})    
           const mid = (x - (b.left + b.right) / 2) / ((b.right - b.left) * 0.5);
           const breathe = 0.9 + 0.1 * Math.sin(t * 0.5);
           const glow = Math.exp(-up / (span * 0.5)) * Math.exp(-mid * mid) * (0.8 + 0.5 * (n - 0.5)) * breathe;
-          v = Math.max(v, glow * 1.15);
+          v = Math.max(v, glow * 1.4);
         }
 
-        // The pointer pushes the pixels aside: a clearing under it and a ring of grown,
-        // lit squares around the clearing.
+        // The pointer: a small breathing ring of lit squares right around it, and a trail of
+        // squares it lit on its way that shrink back step by step.
         let h = 0;
-        if (lensOn) {
+        if (lensOn && Math.abs(y - pointer .y) < reach && Math.abs(x - pointer .x) < reach) {
           const d = Math.hypot(x - pointer .x, y - pointer .y);
-          if (d < LENS * 1.6) {
-            const ring = Math.exp(-((d - LENS) * (d - LENS)) / (2 * RING * RING));
-            if (d < LENS * 0.7) v *= 0.2 + 0.8 * smooth(LENS * 0.4, LENS * 0.7, d);
-            v += ring * 0.6 * calmF * calmF;
-            h = ring > 0.5 && calmF > 0.5 ? 1 : 0;
+          const ring = Math.exp(-((d - lensR) * (d - lensR)) / (2 * RING * RING));
+          if (d < lensR * 0.6) v *= 0.3;
+          let lit = ring * 0.75;
+          for (const p of trail) {
+            const age = (now - p.at) / TRAIL_MS;
+            if (age >= 1) continue;
+            const e = Math.hypot(x - p.x, y - p.y);
+            if (e < TRAIL_R) lit = Math.max(lit, (1 - age) * (1 - (e / TRAIL_R) * 0.5));
           }
+          v += lit * calmF * calmF;
+          h = lit > 0.5 && calmF > 0.5 ? 1 : 0;
         }
 
         v *= calmF;
+        if (spr > 0 && calmF > 0) v = Math.max(v, spr);
         const level = Math.min(4, Math.floor(v * 4 + BAYER4[(r & 3) * 4 + (c & 3)] * 0.999));
         levels[i] = level < 0 ? 0 : level;
         hot[i] = h;
@@ -1084,6 +1121,12 @@ function startPixelField(host             , options                    = {})    
   const onPointer = (e              ) => {
     const r = host.getBoundingClientRect();
     pointer = { x: e.clientX - r.left, y: e.clientY - r.top };
+    // Every few pixels of travel leaves a lit point behind.
+    const last = trail[trail.length - 1];
+    if (!last || Math.hypot(pointer.x - last.x, pointer.y - last.y) > cell * 0.8) {
+      trail.push({ x: pointer.x, y: pointer.y, at: performance.now() });
+      if (trail.length > 24) trail.shift();
+    }
   };
   const onLeave = () => {
     pointer = null;
@@ -1099,9 +1142,11 @@ function startPixelField(host             , options                    = {})    
       render(now);
     });
   };
+  // Redrawn at once, not on the next frame of the loop: a theme change captures the page right
+  // after it, and the field must already be in the new colours then.
   const onTheme = () => {
     readPalette();
-    if (!running) requestAnimationFrame(render);
+    if (width) render(performance.now());
   };
   const io = new IntersectionObserver((entries) => {
     visible = entries.some((e) => e.isIntersecting);

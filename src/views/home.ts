@@ -1,5 +1,5 @@
-// Home: the first screen says who the company is; right under it, how much of its work
-// can be used today, then every project grouped by readiness, readable without a click.
+// Home: the first screen says who the company is; under it every project, grouped by
+// readiness with what each readiness means, readable without a click.
 import type { Site } from '../data';
 import { h, type View } from '../dom';
 import { renderHero } from './home/hero';

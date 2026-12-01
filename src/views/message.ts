@@ -5,7 +5,7 @@
 
 import { similarProjects, type LoadError, type Site } from '../data';
 import { dataText, h, type View } from '../dom';
-import { createProjectMark, emptyMarkSVG, pixelIcon } from '../kit';
+import { createProjectMark, emptyMarkSVG, pixelIcon, statePictureSVG } from '../kit';
 import { homeHref, projectHref } from '../router';
 import { kitElement } from '../shell/kitDom';
 
@@ -17,6 +17,7 @@ export function renderNotFound(site: Site, missingProjectId: string | null = nul
     title: missingProjectId ? 'Project not found' : 'Page not found',
     content: message({
       title,
+      picture: statePictureSVG('not-found', { className: 'pic--l message__pic' }),
       text: missingProjectId
         ? 'It may have been renamed or removed. Every project is listed on the home page.'
         : 'The address may have a typo in it. Every project is listed on the home page.',
@@ -79,11 +80,17 @@ export function renderLoadError(error: LoadError, onRetry: () => Promise<LoadErr
   };
 }
 
-function message(parts: { title: string; text: string | HTMLElement; action: HTMLElement; more?: Node | false }): HTMLElement {
+function message(parts: {
+  title: string;
+  text: string | HTMLElement;
+  action: HTMLElement;
+  more?: Node | false;
+  picture?: string;
+}): HTMLElement {
   return h(
     'main',
     { class: 'container message' },
-    kitElement(emptyMarkSVG({ className: 'mark--xl message__mark' })),
+    kitElement(parts.picture ?? emptyMarkSVG({ className: 'mark--xl message__mark' })),
     h(
       'div',
       { class: 'message__body' },
