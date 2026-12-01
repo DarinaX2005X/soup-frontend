@@ -78,23 +78,20 @@ body {
 
 .site-footer {
   margin-top: var(--space-section);
-  /* The row of marks runs off the right edge of the screen instead of widening the page. */
-  overflow-x: clip;
 }
 
-/* The company's family of marks, standing on the footer's ground, bottoms on one line. */
-.site-footer__parade {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--gap-inline);
-  width: max-content;
+/* Slot for the kit's footer scene, above the ground. Empty, it takes no space. */
+.site-footer__scene:empty {
+  display: none;
 }
-.site-footer__parade .mark-host {
-  display: block;
-  flex: none;
-}
-.site-footer__parade--empty {
-  color: var(--edge-strong);
+
+/* Slot for the kit's living background of the whole page: behind everything, never in
+   the way of the pointer. Empty, it paints nothing. */
+.site-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
 }
 
 .site-footer__ground {
@@ -115,6 +112,10 @@ body {
   min-width: 0;
 }
 .site-footer__company {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  min-width: 0;
   margin-bottom: var(--s-2);
 }
 
@@ -172,29 +173,6 @@ body {
   /* With nothing to its right, the about text keeps its reading width. */
   .site-footer__about:only-child {
     grid-column: 1 / -1;
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  /* The greeting when the footer comes into view: each sprite hops one step and changes
-     frame twice, in a wave from the company's own mark to the right. */
-  .site-footer__parade.is-awake .mark-host {
-    --wave: calc(var(--i) * var(--sprite-frame) / 4);
-    animation: parade-hop calc(2 * var(--sprite-frame)) steps(1) var(--wave) 2;
-  }
-  .site-footer__parade.is-awake .mark__f1 {
-    animation: sprite-a calc(2 * var(--sprite-frame)) steps(1) var(--wave) 2;
-  }
-  .site-footer__parade.is-awake .mark__f2 {
-    animation: sprite-b calc(2 * var(--sprite-frame)) steps(1) var(--wave) 2;
-  }
-}
-@keyframes parade-hop {
-  0% {
-    transform: translateY(calc(-1 * var(--s-1)));
-  }
-  50% {
-    transform: none;
   }
 }
 
@@ -307,16 +285,21 @@ body {
 /* ---------- Transitions between screens and themes (src/shell/navigation.ts, theme.ts) ---------- */
 
 @media (prefers-reduced-motion: no-preference) {
+  /* The new screen covers the old one in one short fade: no empty frame between them,
+     and the whole change takes the time of a hover. */
   :root[data-transition='page']::view-transition-old(root) {
-    animation: screen-leave var(--t-press) var(--ease-out) both;
+    animation: none;
   }
-  /* The new screen starts once the old one is gone, so two layouts never show at once. */
   :root[data-transition='page']::view-transition-new(root) {
-    animation: screen-arrive var(--t-move) var(--ease-out) var(--t-press) both;
+    animation: screen-arrive var(--t-hover) var(--ease-out) both;
+  }
+  :root[data-transition='page']::view-transition-old(root),
+  :root[data-transition='page']::view-transition-new(root) {
+    mix-blend-mode: normal;
   }
   /* A project's mark travels between its card and its page, scaled as pixels, not blurred. */
   ::view-transition-group(project-mark) {
-    animation-duration: var(--t-move);
+    animation-duration: var(--t-hover);
     animation-timing-function: var(--ease-out);
   }
   ::view-transition-old(project-mark),
@@ -330,11 +313,6 @@ body {
   }
   :root[data-transition='theme']::view-transition-new(root) {
     animation: theme-reveal var(--t-move) steps(6, end) both;
-  }
-}
-@keyframes screen-leave {
-  to {
-    opacity: 0;
   }
 }
 @keyframes screen-arrive {

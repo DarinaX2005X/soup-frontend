@@ -5,38 +5,51 @@
 
 /* ---------- First screen ---------- */
 
+/* The company, centred. It leaves the top of the project list in view, so the page
+   invites a scroll. The empty field layer is filled by the kit's pixel field. */
 .home-hero {
-  display: grid;
-  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-  gap: var(--s-7) var(--gap-grid);
-  align-items: start;
-  padding-block: var(--s-7) var(--space-section);
-}
-
-.home-intro {
-  grid-column: 1 / -1;
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: var(--s-5);
-  min-width: 0;
+  justify-content: center;
+  min-height: min(calc(100svh - var(--s-10) - var(--s-9)), calc(6 * var(--s-10)));
+  padding-block: var(--s-7);
 }
-.home-intro h1 {
+.home-hero__field {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.home-hero__text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-5);
+  text-align: center;
+}
+.home-hero__text h1 {
   max-width: 100%;
 }
-.home-lead {
+.home-hero__lead,
+.home-hero__about {
   max-width: var(--reading-max);
 }
-.home-about {
-  max-width: var(--reading-max);
-}
-.home-intro__action {
+.home-hero__action {
   margin-top: var(--s-3);
 }
 
-/* The count: pixel digits and the sentence they start. */
+/* ---------- Readiness summary, the opening of the list ---------- */
+
+.home-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+  padding-block: var(--s-6) var(--s-7);
+}
+
 .home-count {
-  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   gap: var(--s-4);
@@ -50,131 +63,69 @@
   min-width: 0;
 }
 
-/* The shelf: every project standing on a floor in its readiness colour. Each readiness
-   is as wide as its share of the projects, so the picture is the count. */
-.home-shelf {
-  grid-column: 1 / -1;
+/* All projects split by readiness, each part as wide as its share. */
+.home-strip {
   display: flex;
-  flex-wrap: wrap;
-  align-items: stretch;
-  gap: var(--s-5) var(--s-6);
+  gap: var(--notch-s);
+  height: var(--s-3);
 }
-.home-shelf__group {
-  --floor: var(--line);
+.home-strip__part {
   flex: var(--count) 1 0%;
-  min-width: min(100%, calc(var(--s-10) + var(--s-3)));
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: var(--s-3);
+  min-width: var(--s-2);
+  background: var(--edge-strong);
+  transform-origin: left center;
 }
-.home-shelf__group[data-kind='released'] {
-  --floor: var(--released);
+.home-strip__part[data-kind='released'] {
+  background: var(--released);
 }
-.home-shelf__group[data-kind='beta'] {
-  --floor: var(--beta);
+.home-strip__part[data-kind='beta'] {
+  background: var(--beta);
 }
-.home-shelf__group[data-kind='in_development'] {
-  --floor: var(--in-development);
+.home-strip__part[data-kind='in_development'] {
+  background: var(--in-development);
 }
-.home-shelf__group[data-kind='archived'] {
-  --floor: var(--archived);
+.home-strip__part[data-kind='archived'] {
+  background: var(--archived);
 }
-.home-shelf__items {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--s-2);
-  padding-bottom: var(--s-1);
+/* First visit only: the strip fills in pixel steps after the digits. */
+@media (prefers-reduced-motion: no-preference) {
+  .home-summary.is-entering .home-strip__part {
+    animation: home-fill var(--t-move) steps(4, jump-end) both;
+    animation-delay: var(--t-hover);
+  }
 }
-.home-shelf__items--named {
-  gap: var(--s-3) var(--s-5);
-}
-.home-shelf__items > li {
-  min-width: 0;
-}
-.home-shelf__label {
-  /* Chip over count in every column, so all floors stand at one height. */
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--s-2);
-  padding: var(--s-3) 0 0;
-  border: 0;
-  color: inherit;
-  text-align: start;
-  /* The floor: one pixel row, two pixels thick, in the readiness colour. */
-  background: linear-gradient(var(--floor) 0 0) top / 100% var(--notch-s) no-repeat;
+@keyframes home-fill {
+  from {
+    transform: scaleX(0);
+  }
 }
 
-.home-shelf__count {
+.home-tally {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-5);
+}
+.home-tally__group {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: var(--control-h);
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: start;
+}
+.home-tally__count {
   color: var(--ink-2);
   transition: color var(--t-hover) var(--ease-out);
 }
-.home-shelf__label:hover .home-shelf__count {
+.home-tally__group:hover .home-tally__count {
   color: var(--accent-ink);
 }
-.home-shelf__label:active {
+.home-tally__group:active {
   transform: translateY(1px);
-}
-
-.home-shelf__item {
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-  min-width: 0;
-  color: inherit;
-  text-decoration: none;
-}
-.home-shelf__name {
-  min-width: 0;
-  font-size: var(--label-size);
-  line-height: var(--label-lh);
-  font-weight: var(--w-strong);
-  transition: color var(--t-hover) var(--ease-out);
-}
-.home-shelf__item:hover .home-shelf__name {
-  color: var(--accent-ink);
-}
-.home-shelf__item :is(.mark, .mark-img) {
-  transition: transform var(--t-hover) var(--ease-out);
-}
-.home-shelf__item:hover :is(.mark, .mark-img) {
-  transform: translateY(calc(-1 * var(--s-1)));
-}
-
-/* First visit only: sprites hop onto the shelf in two pixel steps, after the count. */
-@media (prefers-reduced-motion: no-preference) {
-  .home-shelf.is-entering .home-shelf__items > li {
-    animation: home-hop var(--t-move) steps(2, jump-end) both;
-    animation-delay: calc(var(--t-hover) + var(--i) * var(--t-press) / 4);
-  }
-}
-@keyframes home-hop {
-  from {
-    transform: translateY(calc(-1 * var(--s-2)));
-  }
-}
-
-@media (min-width: 640px) {
-  .home-shelf__group {
-    /* Room for the longest readiness word; a rare status still gets a readable column. */
-    min-width: min(100%, calc(var(--s-10) + var(--s-7)));
-  }
-}
-
-@media (min-width: 1024px) {
-  .home-hero {
-    padding-block: var(--s-8) var(--space-section);
-    row-gap: var(--s-8);
-  }
-  .home-intro {
-    grid-column: 1 / span 7;
-  }
-  .home-count {
-    grid-column: 8 / -1;
-    align-self: end;
-  }
 }
 
 /* ---------- Search and filters ---------- */
@@ -225,7 +176,7 @@
   pointer-events: none;
 }
 
-.home-summary-line {
+.home-showing-line {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

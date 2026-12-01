@@ -17,6 +17,7 @@ import { dataText, h } from '../../dom';
 import { emptyMarkSVG, pixelIcon } from '../../kit';
 import { homeHref, parseHash } from '../../router';
 import { projectCard } from './card';
+import { renderSummary } from './summary';
 import { kitNode, prefersLessMotion, projectCount } from './parts';
 
 type Filter = Required<ProjectFilter>;
@@ -47,7 +48,7 @@ export function renderProjectList(site: Site): ProjectList {
   let filter = showTools ? filterFromAddress(options) : { ...NO_FILTER };
 
   const results = h('div', { class: 'home-results' });
-  const summary = h('p', { class: 'home-summary t-body t-quiet', role: 'status' });
+  const showing = h('p', { class: 'home-showing t-body t-quiet', role: 'status' });
   const clearAll = h('button', { class: 'btn btn--quiet home-clear', type: 'button' }, kitNode(pixelIcon('close')), 'Clear filters');
 
   // ---------- controls ----------
@@ -140,7 +141,7 @@ export function renderProjectList(site: Site): ProjectList {
 
     const shown = filterProjects(projects, filter);
     const filtered = isFiltered(filter);
-    summary.textContent = filtered
+    showing.textContent = filtered
       ? `Showing ${shown.length} of ${projectCount(projects.length)}`
       : `Showing all ${projectCount(projects.length)}`;
     clearAll.hidden = !filtered;
@@ -179,8 +180,9 @@ export function renderProjectList(site: Site): ProjectList {
   const section = h(
     'section',
     { class: 'home-list container', id: 'projects', tabindex: '-1', 'aria-label': 'All projects' },
+    projects.length > 0 && renderSummary(projects, showGroup),
     tools,
-    showTools && h('div', { class: 'home-summary-line' }, summary, clearAll),
+    showTools && h('div', { class: 'home-showing-line' }, showing, clearAll),
     results,
   );
   return { section, showGroup };

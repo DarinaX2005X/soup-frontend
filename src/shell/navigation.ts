@@ -135,11 +135,17 @@ function name(element: HTMLElement | null, value: string): void {
   if (element) element.style.viewTransitionName = value;
 }
 
-/** The mark shown next to a link to the project: in its card on home, or beside a parent or child link. */
+/**
+ * The mark shown next to a link to the project: in its card on home, or beside a parent or
+ * child link. Links without a mark (a breadcrumb, a line of text) are skipped.
+ */
 function markNear(id: string): HTMLElement | null {
-  const link = document.querySelector(`#app a[href="${CSS.escape(projectHref(id))}"]`);
-  const holder = link?.closest('.card, li') ?? link;
-  return holder?.querySelector<HTMLElement>('.mark, .mark-img') ?? null;
+  for (const link of linksTo(projectHref(id))) {
+    const holder = link.closest('.card, li') ?? link;
+    const mark = holder.querySelector<HTMLElement>('.mark, .mark-img');
+    if (mark) return mark;
+  }
+  return null;
 }
 
 /** The project's own large mark at the top of its page. */

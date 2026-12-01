@@ -1,7 +1,7 @@
 import './styles/main.css';
 import './shell/shell.css';
 import { findProject, loadSite, type LoadError, type Site } from './data';
-import type { View } from './dom';
+import { h, type View } from './dom';
 import { startRouter, type Route } from './router';
 import { createEmptyGround, createFooter } from './shell/footer';
 import { createHeader } from './shell/header';
@@ -12,6 +12,11 @@ import { renderProject } from './views/project';
 
 const app = document.getElementById('app')!;
 const root = document.documentElement;
+
+// The point where the kit's living background of the whole page is mounted: one fixed layer
+// behind every screen, including the one shown when the data did not load.
+const backdrop = h('div', { class: 'site-backdrop', 'aria-hidden': 'true' });
+document.body.prepend(backdrop);
 
 function renderRoute(site: Site, route: Route): View {
   if (route.name === 'home') return renderHome(site);
