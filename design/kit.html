@@ -169,9 +169,65 @@
       .is-active {
         transform: translateY(1px) scale(0.98);
       }
-      .is-focus {
+      .is-focus.link {
         outline: 2px solid var(--focus);
         outline-offset: 2px;
+      }
+      /* Demo of the stepped focus ring from components.css */
+      .is-focus {
+        position: relative;
+      }
+      .is-focus:not(.field):not(.link)::before {
+        --ring-w: 2px;
+        content: "";
+        position: absolute;
+        inset: calc(-2 * var(--ring-w));
+        background: var(--focus);
+        pointer-events: none;
+        clip-path: polygon(evenodd,
+    calc(0px + 2 * var(--n)) calc(0px + 0 * var(--n)),
+    calc(100% - 0px - 2 * var(--n)) calc(0px + 0 * var(--n)),
+    calc(100% - 0px - 2 * var(--n)) calc(0px + 1 * var(--n)),
+    calc(100% - 0px - 1 * var(--n)) calc(0px + 1 * var(--n)),
+    calc(100% - 0px - 1 * var(--n)) calc(0px + 2 * var(--n)),
+    calc(100% - 0px - 0 * var(--n)) calc(0px + 2 * var(--n)),
+    calc(100% - 0px - 0 * var(--n)) calc(100% - 0px - 2 * var(--n)),
+    calc(100% - 0px - 1 * var(--n)) calc(100% - 0px - 2 * var(--n)),
+    calc(100% - 0px - 1 * var(--n)) calc(100% - 0px - 1 * var(--n)),
+    calc(100% - 0px - 2 * var(--n)) calc(100% - 0px - 1 * var(--n)),
+    calc(100% - 0px - 2 * var(--n)) calc(100% - 0px - 0 * var(--n)),
+    calc(0px + 2 * var(--n)) calc(100% - 0px - 0 * var(--n)),
+    calc(0px + 2 * var(--n)) calc(100% - 0px - 1 * var(--n)),
+    calc(0px + 1 * var(--n)) calc(100% - 0px - 1 * var(--n)),
+    calc(0px + 1 * var(--n)) calc(100% - 0px - 2 * var(--n)),
+    calc(0px + 0 * var(--n)) calc(100% - 0px - 2 * var(--n)),
+    calc(0px + 0 * var(--n)) calc(0px + 2 * var(--n)),
+    calc(0px + 1 * var(--n)) calc(0px + 2 * var(--n)),
+    calc(0px + 1 * var(--n)) calc(0px + 1 * var(--n)),
+    calc(0px + 2 * var(--n)) calc(0px + 1 * var(--n)),
+    calc(0px + 2 * var(--n)) calc(0px + 0 * var(--n)),
+    calc(var(--ring-w) + 2 * var(--n)) calc(var(--ring-w) + 0 * var(--n)),
+    calc(100% - var(--ring-w) - 2 * var(--n)) calc(var(--ring-w) + 0 * var(--n)),
+    calc(100% - var(--ring-w) - 2 * var(--n)) calc(var(--ring-w) + 1 * var(--n)),
+    calc(100% - var(--ring-w) - 1 * var(--n)) calc(var(--ring-w) + 1 * var(--n)),
+    calc(100% - var(--ring-w) - 1 * var(--n)) calc(var(--ring-w) + 2 * var(--n)),
+    calc(100% - var(--ring-w) - 0 * var(--n)) calc(var(--ring-w) + 2 * var(--n)),
+    calc(100% - var(--ring-w) - 0 * var(--n)) calc(100% - var(--ring-w) - 2 * var(--n)),
+    calc(100% - var(--ring-w) - 1 * var(--n)) calc(100% - var(--ring-w) - 2 * var(--n)),
+    calc(100% - var(--ring-w) - 1 * var(--n)) calc(100% - var(--ring-w) - 1 * var(--n)),
+    calc(100% - var(--ring-w) - 2 * var(--n)) calc(100% - var(--ring-w) - 1 * var(--n)),
+    calc(100% - var(--ring-w) - 2 * var(--n)) calc(100% - var(--ring-w) - 0 * var(--n)),
+    calc(var(--ring-w) + 2 * var(--n)) calc(100% - var(--ring-w) - 0 * var(--n)),
+    calc(var(--ring-w) + 2 * var(--n)) calc(100% - var(--ring-w) - 1 * var(--n)),
+    calc(var(--ring-w) + 1 * var(--n)) calc(100% - var(--ring-w) - 1 * var(--n)),
+    calc(var(--ring-w) + 1 * var(--n)) calc(100% - var(--ring-w) - 2 * var(--n)),
+    calc(var(--ring-w) + 0 * var(--n)) calc(100% - var(--ring-w) - 2 * var(--n)),
+    calc(var(--ring-w) + 0 * var(--n)) calc(var(--ring-w) + 2 * var(--n)),
+    calc(var(--ring-w) + 1 * var(--n)) calc(var(--ring-w) + 2 * var(--n)),
+    calc(var(--ring-w) + 1 * var(--n)) calc(var(--ring-w) + 1 * var(--n)),
+    calc(var(--ring-w) + 2 * var(--n)) calc(var(--ring-w) + 1 * var(--n)),
+    calc(var(--ring-w) + 2 * var(--n)) calc(var(--ring-w) + 0 * var(--n)),
+    calc(0px + 2 * var(--n)) calc(0px + 0 * var(--n)));
       }
       .is-focus.field {
         outline: none;

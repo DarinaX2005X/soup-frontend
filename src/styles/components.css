@@ -692,3 +692,76 @@
     padding: 0;
   }
 }
+
+/* ---------- Focus ring in the shape of the pixel corner ----------
+   A square outline around a stepped shape reads as a mistake, so stepped
+   controls draw their ring as the same staircase, one gap away from the edge.
+   Forced-colours mode keeps the plain outline from base.css. */
+
+@media not (forced-colors: active) {
+  .btn:focus-visible,
+  .chip:focus-visible,
+  .tag:focus-visible,
+  .card:has(.card__link:focus-visible) {
+    outline: none;
+    position: relative;
+  }
+  .card__link:focus-visible {
+    outline: none;
+  }
+  .btn:focus-visible::before,
+  .chip:focus-visible::before,
+  .tag:focus-visible::before,
+  .card:has(.card__link:focus-visible)::before {
+    --ring-w: 2px;
+    content: "";
+    position: absolute;
+    inset: calc(-2 * var(--ring-w));
+    background: var(--focus);
+    pointer-events: none;
+    clip-path: polygon(evenodd,
+    calc(0px + 2 * var(--n)) calc(0px + 0 * var(--n)),
+    calc(100% - 0px - 2 * var(--n)) calc(0px + 0 * var(--n)),
+    calc(100% - 0px - 2 * var(--n)) calc(0px + 1 * var(--n)),
+    calc(100% - 0px - 1 * var(--n)) calc(0px + 1 * var(--n)),
+    calc(100% - 0px - 1 * var(--n)) calc(0px + 2 * var(--n)),
+    calc(100% - 0px - 0 * var(--n)) calc(0px + 2 * var(--n)),
+    calc(100% - 0px - 0 * var(--n)) calc(100% - 0px - 2 * var(--n)),
+    calc(100% - 0px - 1 * var(--n)) calc(100% - 0px - 2 * var(--n)),
+    calc(100% - 0px - 1 * var(--n)) calc(100% - 0px - 1 * var(--n)),
+    calc(100% - 0px - 2 * var(--n)) calc(100% - 0px - 1 * var(--n)),
+    calc(100% - 0px - 2 * var(--n)) calc(100% - 0px - 0 * var(--n)),
+    calc(0px + 2 * var(--n)) calc(100% - 0px - 0 * var(--n)),
+    calc(0px + 2 * var(--n)) calc(100% - 0px - 1 * var(--n)),
+    calc(0px + 1 * var(--n)) calc(100% - 0px - 1 * var(--n)),
+    calc(0px + 1 * var(--n)) calc(100% - 0px - 2 * var(--n)),
+    calc(0px + 0 * var(--n)) calc(100% - 0px - 2 * var(--n)),
+    calc(0px + 0 * var(--n)) calc(0px + 2 * var(--n)),
+    calc(0px + 1 * var(--n)) calc(0px + 2 * var(--n)),
+    calc(0px + 1 * var(--n)) calc(0px + 1 * var(--n)),
+    calc(0px + 2 * var(--n)) calc(0px + 1 * var(--n)),
+    calc(0px + 2 * var(--n)) calc(0px + 0 * var(--n)),
+    calc(var(--ring-w) + 2 * var(--n)) calc(var(--ring-w) + 0 * var(--n)),
+    calc(100% - var(--ring-w) - 2 * var(--n)) calc(var(--ring-w) + 0 * var(--n)),
+    calc(100% - var(--ring-w) - 2 * var(--n)) calc(var(--ring-w) + 1 * var(--n)),
+    calc(100% - var(--ring-w) - 1 * var(--n)) calc(var(--ring-w) + 1 * var(--n)),
+    calc(100% - var(--ring-w) - 1 * var(--n)) calc(var(--ring-w) + 2 * var(--n)),
+    calc(100% - var(--ring-w) - 0 * var(--n)) calc(var(--ring-w) + 2 * var(--n)),
+    calc(100% - var(--ring-w) - 0 * var(--n)) calc(100% - var(--ring-w) - 2 * var(--n)),
+    calc(100% - var(--ring-w) - 1 * var(--n)) calc(100% - var(--ring-w) - 2 * var(--n)),
+    calc(100% - var(--ring-w) - 1 * var(--n)) calc(100% - var(--ring-w) - 1 * var(--n)),
+    calc(100% - var(--ring-w) - 2 * var(--n)) calc(100% - var(--ring-w) - 1 * var(--n)),
+    calc(100% - var(--ring-w) - 2 * var(--n)) calc(100% - var(--ring-w) - 0 * var(--n)),
+    calc(var(--ring-w) + 2 * var(--n)) calc(100% - var(--ring-w) - 0 * var(--n)),
+    calc(var(--ring-w) + 2 * var(--n)) calc(100% - var(--ring-w) - 1 * var(--n)),
+    calc(var(--ring-w) + 1 * var(--n)) calc(100% - var(--ring-w) - 1 * var(--n)),
+    calc(var(--ring-w) + 1 * var(--n)) calc(100% - var(--ring-w) - 2 * var(--n)),
+    calc(var(--ring-w) + 0 * var(--n)) calc(100% - var(--ring-w) - 2 * var(--n)),
+    calc(var(--ring-w) + 0 * var(--n)) calc(var(--ring-w) + 2 * var(--n)),
+    calc(var(--ring-w) + 1 * var(--n)) calc(var(--ring-w) + 2 * var(--n)),
+    calc(var(--ring-w) + 1 * var(--n)) calc(var(--ring-w) + 1 * var(--n)),
+    calc(var(--ring-w) + 2 * var(--n)) calc(var(--ring-w) + 1 * var(--n)),
+    calc(var(--ring-w) + 2 * var(--n)) calc(var(--ring-w) + 0 * var(--n)),
+    calc(0px + 2 * var(--n)) calc(0px + 0 * var(--n)));
+  }
+}
