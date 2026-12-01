@@ -190,11 +190,6 @@ export function renderProjectList(site: Site, listOptions: ListOptions = {}): Pr
 
   function update(): Promise<void> {
     search.value = filter.query;
-  // On a phone the field is narrow: the same hint, shorter, so it is never cut.
-  const narrow = matchMedia('(max-width: 559px)');
-  const fitPlaceholder = () => (search.placeholder = narrow.matches ? PLACEHOLDER.short : PLACEHOLDER.long);
-  fitPlaceholder();
-  narrow.addEventListener('change', fitPlaceholder);
     clearSearch.hidden = filter.query === '';
     for (const button of statusChips) button.setAttribute('aria-pressed', String(button.dataset.value === filter.status));
     for (const facet of facets) {
