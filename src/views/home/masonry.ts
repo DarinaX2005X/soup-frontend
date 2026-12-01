@@ -29,12 +29,8 @@ function onResize(entries: ResizeObserverEntry[]): void {
     const item = card.parentElement;
     const list = item?.parentElement;
     if (!item || !list) continue;
-    let grid = rows.get(list);
-    if (!grid) {
-      const unit = parseFloat(getComputedStyle(list).gridAutoRows);
-      grid = { unit: unit > 0 && unit <= 16 ? unit : 0, gap: parseFloat(getComputedStyle(item).paddingBottom) || 0 };
-      rows.set(list, grid);
-    }
+    const grid = rows.get(list) ?? gridOf(list, item);
+    rows.set(list, grid);
     const height = entry.borderBoxSize?.[0]?.blockSize ?? card.getBoundingClientRect().height;
     plan.push({ item, span: grid.unit ? Math.ceil((height + grid.gap) / grid.unit) : null, clamps: measureClamps(card) });
   }
@@ -42,11 +38,43 @@ function onResize(entries: ResizeObserverEntry[]): void {
   // be reported in the same frame again (WebKit logs that as an error).
   requestAnimationFrame(() => {
     for (const { item, span, clamps } of plan) {
-      if (span === null) item.style.removeProperty('grid-row-end');
-      else item.style.gridRowEnd = `span ${span}`;
+      setSpan(item, span);
       applyClamps(clamps);
     }
   });
+}
+
+/**
+ * Lays out every card on the page now, in this frame, instead of in the frames after the
+ * observer reports them: their "Read all" first (it changes a card's height), then their spans.
+ * For a list just drawn, so the page can be scrolled back to a place in it at once (going back
+ * to the list), and so nothing below it moves later.
+ */
+export function layoutCardsNow(): void {
+  const cards = [...watched].filter((card) => card.isConnected);
+  const clamps = cards.map(measureClamps);
+  clamps.forEach(applyClamps);
+  const rows = new Map<Element, { unit: number; gap: number }>();
+  const plan: Array<{ item: HTMLElement; span: number | null }> = [];
+  for (const card of cards) {
+    const item = card.parentElement;
+    const list = item?.parentElement;
+    if (!item || !list) continue;
+    const grid = rows.get(list) ?? gridOf(list, item);
+    rows.set(list, grid);
+    plan.push({ item, span: grid.unit ? Math.ceil((card.getBoundingClientRect().height + grid.gap) / grid.unit) : null });
+  }
+  for (const { item, span } of plan) setSpan(item, span);
+}
+
+function gridOf(list: Element, item: Element): { unit: number; gap: number } {
+  const unit = parseFloat(getComputedStyle(list).gridAutoRows);
+  return { unit: unit > 0 && unit <= 16 ? unit : 0, gap: parseFloat(getComputedStyle(item).paddingBottom) || 0 };
+}
+
+function setSpan(item: HTMLElement, span: number | null): void {
+  if (span === null) item.style.removeProperty('grid-row-end');
+  else item.style.gridRowEnd = `span ${span}`;
 }
 
 // Screens whose end already lets their cards go.

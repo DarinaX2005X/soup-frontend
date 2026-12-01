@@ -75,6 +75,7 @@ function startSite(site: Site): void {
     const view = renderRoute(site, route, firstRender);
     const draw = () => {
       show(view, company.name);
+      view.shown?.();
       endPrevious();
       header.setHome(route.name === 'home');
     };

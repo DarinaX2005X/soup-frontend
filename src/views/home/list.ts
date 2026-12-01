@@ -134,20 +134,25 @@ export function renderProjectList(site: Site, listOptions: ListOptions = {}): Pr
     h('span', {}, 'Filters'),
     moreCount,
   );
+  // Escape closes the panel wherever focus is: Safari does not focus a button it clicks, so
+  // after pressing a chip focus is on the page, not in the panel.
+  const onEscape = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || panel.hidden) return;
+    const inside = panel.contains(document.activeElement) || document.activeElement === more;
+    openPanel(false);
+    if (inside || document.activeElement === document.body) more.focus({ preventScroll: true });
+  };
   const openPanel = (open: boolean) => {
     panel.hidden = !open;
     more.setAttribute('aria-expanded', String(open));
+    if (open) document.addEventListener('keydown', onEscape, { signal });
+    else document.removeEventListener('keydown', onEscape);
   };
   more.addEventListener('click', () => openPanel(Boolean(panel.hidden)));
   showResults.addEventListener('click', () => {
     openPanel(false);
     showingLine.scrollIntoView({ behavior: prefersLessMotion() ? 'auto' : 'smooth', block: 'start' });
     more.focus({ preventScroll: true });
-  });
-  panel.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape') return;
-    openPanel(false);
-    more.focus();
   });
 
   search.addEventListener('input', () => set({ query: search.value }));

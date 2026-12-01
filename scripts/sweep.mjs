@@ -15,6 +15,7 @@
 //   npm run sweep -- --no-build           the current dist/
 //   npm run sweep -- --browsers chromium  --widths 360,1440  --themes light  --sets fleet
 //   npm run sweep -- --jobs 4             pages open at once per browser (default 2)
+//   npm run sweep -- --steps theme,resiz  only the steps whose names contain these words
 //   npm run sweep -- --quick              Chromium, 360 and 1440, light: a fast first look
 //   npm run sweep -- --no-build --dist <folder>   another build of the site
 import { spawnSync } from 'node:child_process';
@@ -36,6 +37,8 @@ const WIDTHS = option('widths', quick ? '360,1440' : '360,768,1024,1440').split(
 const THEMES = option('themes', quick ? 'light' : 'light,dark').split(',');
 const onlySets = option('sets', null)?.split(',') ?? null;
 const JOBS = Number(option('jobs', 2));
+// Only the steps whose names contain one of these words (the first load always runs).
+const onlySteps = option('steps', null)?.split(',') ?? null;
 const HEIGHT = (width) => (width < 600 ? 780 : width < 1100 ? 1000 : 900);
 const BREAKPOINTS = [360, 768, 1024, 1440];
 
@@ -135,6 +138,9 @@ async function openRun(browser, run, base, allowed) {
       if (!['error', 'warning'].includes(msg.type())) return;
       const where = msg.location()?.url ?? '';
       if (allowed.has(where) || [...allowed].some((u) => msg.text().includes(u))) return;
+      // Firefox logs a download the page itself dropped (a reload mid-load) as an error:
+      // status 2152398850 is NS_BINDING_ABORTED, not a failed request.
+      if (/status=2152398850/.test(msg.text())) return;
       record(run, run.step, `console.${msg.type() === 'warning' ? 'warn' : 'error'}`, msg.text());
     });
     page.on('response', (response) => {
@@ -193,6 +199,7 @@ async function onHome(page, cards, timeout = 8000) {
 
 /** Every step runs on its own: a failure is recorded and the next step starts on a fresh load. */
 async function step(run, name, body) {
+  if (onlySteps && !name.startsWith('first load') && !onlySteps.some((word) => name.includes(word))) return;
   run.step = name;
   try {
     await body();
@@ -214,7 +221,9 @@ async function checkStrip(page, run, how) {
     const { title, away } = await page.evaluate((index) => {
       const group = document.querySelectorAll('.home-results > .home-group')[index];
       const box = group.getBoundingClientRect();
-      window.scrollTo({ top: box.top + scrollY - 100 + Math.max(0, Math.min(400, box.height - innerHeight / 2)), behavior: 'instant' });
+      const to = box.top + scrollY - 100 + Math.max(0, Math.min(400, box.height - innerHeight / 2));
+      window.scrollTo({ top: to, behavior: 'instant' });
+      window.__sweepScroll = `${Math.round(to)} (now ${Math.round(scrollY)}, page ${document.documentElement.scrollHeight})`;
       // A short list cannot always scroll the search out of view; then there is no strip.
       return { title: group.querySelector('.home-group__title')?.textContent ?? '', away: document.querySelector('.home-tools').getBoundingClientRect().bottom < 0 };
     }, i);
@@ -234,7 +243,11 @@ async function checkStrip(page, run, how) {
     if (!ok) {
       const state = await page.evaluate(() => {
         const bar = document.querySelector('.home-bar');
-        return `shown=${bar?.classList.contains('is-shown')} group hidden=${bar?.querySelector('.home-bar__group')?.hidden} name="${bar?.querySelector('.home-bar__name')?.textContent}"`;
+        const groups = [...document.querySelectorAll('.home-results > .home-group')].map((g) => {
+          const r = g.getBoundingClientRect();
+          return `${Math.round(r.top)}..${Math.round(r.bottom)}`;
+        });
+        return `shown=${bar?.classList.contains('is-shown')} group hidden=${bar?.querySelector('.home-bar__group')?.hidden} name="${bar?.querySelector('.home-bar__name')?.textContent}" (groups at ${groups.join(', ')} in ${innerHeight}; scrolled to ${window.__sweepScroll}, at ${Math.round(scrollY)} of ${document.documentElement.scrollHeight})`;
       });
       record(run, run.step, 'list strip', `after ${how}, scrolled into group ${i + 1} ("${title}") the strip is wrong: ${state}`);
       break;
@@ -420,7 +433,8 @@ async function runSet(browser, run, base, data) {
         await code.focus();
         await page.keyboard.press('End');
         for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight');
-        await settle(page, 150);
+        // Firefox scrolls by the keyboard smoothly: wait for it to arrive.
+        await page.waitForFunction((el) => el.scrollLeft > 0 && el.classList.contains('has-more-start'), await code.elementHandle(), { timeout: 3000 }).catch(() => {});
         const moved = await code.evaluate((el) => ({ left: el.scrollLeft, start: el.classList.contains('has-more-start') }));
         if (moved.left < 1) record(run, run.step, 'install', 'the keyboard does not scroll a long command');
         else if (!moved.start) record(run, run.step, 'install', 'a scrolled command has no fade at the start');
@@ -444,14 +458,22 @@ async function runSet(browser, run, base, data) {
       await onProject(page, p.name);
       await settle(page);
     };
-    // By the "All projects" link: home comes back at the card just left.
-    await toProject(first, 'click');
-    await page.locator('.pp-crumbs__home').click();
-    await onHome(page, cards);
-    await settle(page, 200);
-    const focused = await page.evaluate(() => document.activeElement?.getAttribute('href'));
-    if (focused !== first.href) record(run, run.step, 'return', `back by "All projects", focus is on ${focused}, not on the card just left`);
-    await checkStrip(page, run, 'going back by "All projects"');
+    // By the "All projects" link: home comes back at the card just left, in view and focused,
+    // for a card at the top of the list and one far down it.
+    for (const p of [first, last]) {
+      await toProject(p, 'click');
+      await page.locator('.pp-crumbs__home').click();
+      await onHome(page, cards);
+      await settle(page, 400);
+      const card = await page.evaluate((href) => {
+        const link = document.querySelector(`.home-results .card__link[href="${CSS.escape(href)}"]`);
+        const box = link?.closest('.card')?.getBoundingClientRect();
+        return { focused: document.activeElement === link, top: Math.round(box?.top ?? NaN), bottom: Math.round(box?.bottom ?? NaN), height: innerHeight };
+      }, p.href);
+      if (!card.focused) record(run, run.step, 'return', 'back by "All projects", focus is not on the card just left');
+      if (!(card.top < card.height && card.bottom > 0)) record(run, run.step, 'return', `back by "All projects", the card just left is out of view (${card.top}..${card.bottom} in ${card.height})`);
+      await checkStrip(page, run, 'going back by "All projects"');
+    }
     // By the tile at the end of the page.
     await toProject(last, 'address');
     await page.locator('.pp-end__back').click();
@@ -472,10 +494,16 @@ async function runSet(browser, run, base, data) {
     await toProject(first, 'address');
     await backHome();
     await checkStrip(page, run, 'going home by the address');
-    // By Back and Forward.
+    // By Back and Forward: home comes back where it was left.
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await page.locator(`.home-results .card__link[href="${last.href}"]`).first().scrollIntoViewIfNeeded();
+    const leftAt = await page.evaluate(() => Math.round(scrollY));
     await toProject(last, 'click');
     await page.goBack();
     await onHome(page, cards);
+    await settle(page, 400);
+    const backAt = await page.evaluate(() => Math.round(scrollY));
+    if (Math.abs(backAt - leftAt) > 2) record(run, run.step, 'return', `back to home, the page is at ${backAt} px, it was left at ${leftAt} px`);
     await checkStrip(page, run, 'going back');
     await page.goForward();
     await onProject(page, last.name);
@@ -522,9 +550,13 @@ async function runSet(browser, run, base, data) {
       await page.locator('.menu__item').nth(index).click();
     };
     const values = ['system', 'light', 'dark'];
+    // A change takes up to 760 ms; on a busy machine the capture before it can take longer.
+    const changed = () => page.waitForFunction(() => !document.documentElement.dataset.transition, null, { timeout: 4000 }).catch(() => {});
     for (const index of [1, 2, 0, 2, 1]) {
       await choose(index);
-      await pause(page, 900);
+      await pause(page, 300);
+      await changed();
+      await settle(page, 60);
       const state = await page.evaluate(() => ({
         theme: document.documentElement.dataset.theme ?? 'system',
         checked: document.querySelector('.menu__item[aria-checked="true"]')?.dataset.value,
@@ -541,6 +573,8 @@ async function runSet(browser, run, base, data) {
       await pause(page, 60 + i * 40);
     }
     await pause(page, 1000);
+    await changed();
+    await settle(page, 60);
     const left = await page.evaluate(() => [document.documentElement.dataset.transition ?? null, document.documentElement.getAnimations().length]);
     if (left[0] || left[1]) record(run, run.step, 'theme', `theme changes during navigation left ${left.join(' ')} behind`);
     // The keyboard: the down arrow opens it on the chosen item, Escape closes it on the button.

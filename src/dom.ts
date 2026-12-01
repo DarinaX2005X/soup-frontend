@@ -9,6 +9,11 @@ export interface View {
   content: Node;
   /** Settles when content still being added after the first frame is all there. */
   ready?: Promise<void>;
+  /**
+   * Called once the content is on the page, before the scroll position and focus are set:
+   * whatever lays itself out in later frames does it here, so they are set on the final layout.
+   */
+  shown?: () => void;
 }
 
 export type Child = Node | string | false | null | undefined;

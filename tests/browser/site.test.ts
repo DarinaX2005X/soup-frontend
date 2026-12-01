@@ -12,7 +12,11 @@
 //      window or document pile up with visits to home, no observer keeps watching removed
 //      elements, also when the address changes while the first list is still being built;
 //   7. site.json that comes on "Try again" draws the site as a normal load does, with nothing
-//      of the error screen left behind.
+//      of the error screen left behind;
+//   8. back on the list (the back button, "All projects"), the page is where it was left and
+//      the card just left is in view: the cards are laid out before the page is scrolled;
+//   9. Escape closes the filters panel when focus is not in it (Safari does not focus a
+//      button it clicks).
 // Any uncaught error on any page fails the test it happened in. Chromium reports an unhandled
 // promise rejection the same way (Playwright's "pageerror"), so a failed render that nobody
 // awaits fails too.
@@ -329,4 +333,51 @@ describe('the site in a browser', () => {
     expect(errors).toEqual([]);
     await page.context().close();
   }, 60_000);
+
+  it('8. comes back to the list where it was left, by the back button and by "All projects"', async () => {
+    const { page, errors } = await open(768, fleet);
+    const cards = fleet.projects.length;
+    await page.goto(base);
+    await page.waitForFunction(() => document.documentElement.dataset.state === 'ready');
+    await page.waitForTimeout(500);
+    const last = page.locator('.home-results .card__link').last();
+    const href = (await last.getAttribute('href'))!;
+    await last.scrollIntoViewIfNeeded();
+    const leftAt = await page.evaluate(() => Math.round(scrollY));
+    expect(leftAt).toBeGreaterThan(2000);
+    await last.click();
+    await page.waitForSelector('#app > main.pp');
+    await page.goBack();
+    await homeDrawn(page, cards);
+    await page.waitForTimeout(400);
+    expect(Math.abs((await page.evaluate(() => Math.round(scrollY))) - leftAt), 'distance from where home was left').toBeLessThanOrEqual(2);
+
+    await page.locator(`.home-results .card__link[href="${href}"]`).click();
+    await page.waitForSelector('#app > main.pp');
+    await page.locator('.pp-crumbs__home').click();
+    await homeDrawn(page, cards);
+    await page.waitForTimeout(400);
+    const card = await page.evaluate((to) => {
+      const link = document.querySelector(`.home-results .card__link[href="${to}"]`)!;
+      const box = link.closest('.card')!.getBoundingClientRect();
+      return { focused: document.activeElement === link, inView: box.top < innerHeight && box.bottom > 0 };
+    }, href);
+    expect(card).toEqual({ focused: true, inView: true });
+    expect(errors).toEqual([]);
+    await page.context().close();
+  }, 60_000);
+
+  it('9. closes the filters panel on Escape wherever focus is', async () => {
+    const { page } = await open(1024, fleet);
+    await page.goto(base);
+    await page.waitForFunction(() => document.documentElement.dataset.state === 'ready');
+    await page.locator('.home-more').click();
+    await page.locator('#home-filters .chip').first().click();
+    // Where Safari leaves focus after a click on a button.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press('Escape');
+    expect(await page.locator('#home-filters').isHidden()).toBe(true);
+    expect(await page.locator('.home-more').getAttribute('aria-expanded')).toBe('false');
+    await page.context().close();
+  });
 });

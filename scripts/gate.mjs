@@ -4,6 +4,11 @@
 //   npm run gate                 build, zip, check everything
 //   npm run gate -- --set stress only sets whose name contains "stress"
 //   npm run gate -- --no-build   reuse the current dist/
+//   npm run gate -- --no-sweep   skip the sweep of every path at the end
+//
+// At the end it runs the sweep (scripts/sweep.mjs) in Chromium at the judged widths 360 and
+// 1440: every path a visitor can take, on every set and on broken data. `npm run sweep` runs
+// the same in Chromium, Firefox and WebKit, at 360, 768, 1024 and 1440, in both themes.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -441,7 +446,14 @@ async function main() {
     rmSync(siteDir, { recursive: true, force: true });
   }
 
-  process.exit(printReport(info) ? 0 : 1);
+  const passed = printReport(info);
+  let swept = true;
+  if (!args.includes('--no-sweep')) {
+    console.log('\nSweep of every path (Chromium, 360 and 1440):');
+    const sweep = spawnSync(process.execPath, ['scripts/sweep.mjs', '--no-build', '--quick', ...(onlySet ? ['--sets', onlySet] : [])], { stdio: 'inherit' });
+    swept = sweep.status === 0;
+  }
+  process.exit(passed && swept ? 0 : 1);
 }
 
 await main();

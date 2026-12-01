@@ -4,6 +4,7 @@ import type { Site } from '../data';
 import { h, type View } from '../dom';
 import { renderHero } from './home/hero';
 import { renderProjectList } from './home/list';
+import { layoutCardsNow } from './home/masonry';
 import { prefersLessMotion } from './home/parts';
 import './home/home.css';
 
@@ -15,5 +16,6 @@ export function renderHome(site: Site, options: { progressive?: boolean } = {}):
   };
   const hero = renderHero(site, browse);
   const content = h('main', { class: 'home', id: 'main' }, hero, list.section);
-  return { title: site.company.name || 'Projects', content, ready: list.ready };
+  // A list drawn at once is laid out before the page is scrolled back to where it was left.
+  return { title: site.company.name || 'Projects', content, ready: list.ready, shown: layoutCardsNow };
 }
