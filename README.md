@@ -26,13 +26,10 @@ The site reads `./site.json` next to `index.html` and uses hash routes (`#/` and
 - The first screen is only about the company: name, tagline and the opening of the about text.
 - Projects are grouped by readiness, starting with what you can use today. Each group explains its status in one plain sentence; every card shows the summary and audience without a click. Cards stack like bricks, so long lists have no gaps.
 - Each project gets a pixel mark built from its id and name: forty unfamiliar projects stay easy to tell apart, and none leaves an empty box.
-- Cards, links and filters light up under the cursor.
 - The theme changes in a pixel wave. Between pages it looked worse than I wanted and cost too much, so I removed it.
 
-**The company mark.** The data has no field for a company logo, so the header mark is built from the company name for now.
+**What I would change next.** The data has no logo field, so the header mark is built from the company name; once a logo appears in the data, I would use it. I would also translate the interface words.
 
-**What I would change next.** Replace that mark with a logo once the data has one, and translate the interface words.
-
-**What I used AI tools for.** I built the site with Claude Code agents under my direction. I made the design decisions, reviewed the screens and decided what to fix; the agents wrote most of the code and ran the checks.
+**What I used AI tools for.** I built the site with Claude Code agents under my direction. I made the design decisions, reviewed the screens and decided what to fix; the agents wrote most of the code and checked every build across eight data sets, three browsers, four widths and both themes, again after each fix.
 
 The font is Geist under the SIL Open Font License; its license file ships in `dist/fonts/`.
