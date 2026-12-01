@@ -44,7 +44,7 @@
       .kit-theme {
         background: var(--canvas);
         color: var(--ink);
-        padding-block: var(--s-8);
+        padding-bottom: 0;
       }
       .kit-block {
         display: flex;
@@ -234,6 +234,55 @@
         --b: 2px;
         --edge: var(--focus);
       }
+      .kit-hero {
+        position: relative;
+        display: grid;
+        place-items: center;
+        min-height: 640px;
+        padding: var(--s-9) var(--page-x);
+        overflow: hidden;
+        isolation: isolate;
+      }
+      .kit-hero__field {
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        overflow: hidden;
+      }
+      .kit-hero__text {
+        display: grid;
+        justify-items: center;
+        gap: var(--s-4);
+        max-width: 760px;
+        text-align: center;
+      }
+      .kit-hero__action {
+        margin-top: var(--s-4);
+      }
+      .kit-pics {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+        gap: var(--s-5) var(--s-4);
+      }
+      .kit-pics figure {
+        display: grid;
+        justify-items: start;
+        gap: var(--s-2);
+      }
+      .kit-transition {
+        display: grid;
+        gap: var(--s-4);
+        max-width: 560px;
+      }
+      .kit-footer {
+        position: relative;
+        isolation: isolate;
+        padding-top: var(--s-9);
+      }
+      .kit-footer__ground {
+        background: var(--sunk);
+        padding-block: var(--s-7) var(--s-8);
+      }
       .hero-sample {
         display: grid;
         gap: var(--s-4);
@@ -244,6 +293,15 @@
     <main id="kit"></main>
 
     <template id="kit-content">
+      <section class="kit-hero" data-field="loud" aria-label="First screen with the pixel field">
+        <div class="kit-hero__field" data-field-host></div>
+        <div class="kit-hero__text" data-field="calm">
+          <h2 class="t-display" data-hero-name></h2>
+          <p class="t-lead" data-hero-tagline></p>
+          <p class="t-body t-quiet t-reading" data-hero-about></p>
+          <div class="cluster kit-hero__action"><a class="btn btn--primary" href="#">See all 12 projects</a></div>
+        </div>
+      </section>
       <div class="container">
         <header class="stack" style="padding-bottom: var(--s-6)">
           <h1 class="t-title">Kit</h1>
@@ -399,11 +457,38 @@
           </div>
         </section>
 
+        <section class="kit-block" aria-label="State pictures">
+          <h2 class="t-heading">State pictures</h2>
+          <div class="kit-pics" data-pics></div>
+        </section>
+
+        <section class="kit-block" aria-label="Screen transition">
+          <h2 class="t-heading">Screen transition</h2>
+          <p class="t-body t-quiet t-reading">The next screen arrives in square cells in ordered-dither order. Press the button to play it on the panel.</p>
+          <div class="kit-transition">
+            <div class="kit-transition__screen card" data-transition-screen>
+              <div class="card__head"><span data-transition-mark></span><div class="card__titles"><h3 class="card__name">Soup Zero</h3></div></div>
+              <p class="card__summary">A desktop app to teach an AI with your files, check its answers and run it on your computer, without the command line.</p>
+            </div>
+            <div class="cluster"><button class="btn btn--secondary" type="button" data-transition-play>Play the transition</button></div>
+          </div>
+        </section>
+
         <section class="kit-block" aria-label="Icons">
           <h2 class="t-heading">Icons</h2>
           <div class="kit-row" data-icons></div>
         </section>
       </div>
+      <footer class="kit-footer" data-field="loud" aria-label="Footer scene">
+        <div class="kit-hero__field" data-field-host></div>
+        <div data-footer-scene></div>
+        <div class="kit-footer__ground">
+          <div class="container stack">
+            <p class="t-heading" data-footer-name></p>
+            <p class="t-body t-quiet t-reading">The footer stands on its own ground. A few projects walk along it, the company mark stays at home. Move the pointer over them.</p>
+          </div>
+        </div>
+      </footer>
     </template>
 
     <script src="./kit.js"></script>

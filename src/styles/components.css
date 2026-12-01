@@ -554,22 +554,26 @@
   --fill: var(--sunk);
   --edge: var(--line);
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--s-3);
   max-width: 100%;
   padding: var(--s-1) var(--s-1) var(--s-1) var(--s-4);
 }
+/* "$" and the button sit at the first line of a command that wraps. The first line is
+   centred on the 44 px button: 12 px above a 22.5 px line. */
 .install__prompt {
   flex: none;
+  padding-top: var(--s-3);
   color: var(--accent-ink);
   font-family: var(--font-mono);
   font-size: var(--code-size);
+  line-height: var(--code-lh);
   user-select: none;
 }
 .install__cmd {
   flex: 1;
   min-width: 0;
-  padding-block: var(--s-2);
+  padding-block: var(--s-3);
   font-family: var(--font-mono);
   font-size: var(--code-size);
   line-height: var(--code-lh);
@@ -699,20 +703,22 @@
    Forced-colours mode keeps the plain outline from base.css. */
 
 @media not (forced-colors: active) {
-  .btn:focus-visible,
-  .chip:focus-visible,
-  .tag:focus-visible,
-  .card:has(.card__link:focus-visible) {
+  /* Any stepped shape: the kit's components and any element with class .px. A container
+     whose stretched link has focus (.card__link, or .px__link in your own rows) rings too.
+     position: relative only when nothing else positions the element (zero specificity). */
+  :is(.px, .btn, .chip, .tag, .card, .field, .install):focus-visible,
+  :is(.px, .card):has(:is(.card__link, .px__link):focus-visible) {
     outline: none;
+  }
+  :where(.px, .btn, .chip, .tag, .card, .field, .install):where(:focus-visible, :has(:is(.card__link, .px__link):focus-visible)) {
     position: relative;
   }
-  .card__link:focus-visible {
+  .card__link:focus-visible,
+  .px__link:focus-visible {
     outline: none;
   }
-  .btn:focus-visible::before,
-  .chip:focus-visible::before,
-  .tag:focus-visible::before,
-  .card:has(.card__link:focus-visible)::before {
+  :is(.px, .btn, .chip, .tag, .card, .field, .install):focus-visible::before,
+  :is(.px, .card):has(:is(.card__link, .px__link):focus-visible)::before {
     --ring-w: 2px;
     content: "";
     position: absolute;
@@ -763,5 +769,283 @@
     calc(var(--ring-w) + 2 * var(--n)) calc(var(--ring-w) + 1 * var(--n)),
     calc(var(--ring-w) + 2 * var(--n)) calc(var(--ring-w) + 0 * var(--n)),
     calc(0px + 2 * var(--n)) calc(0px + 0 * var(--n)));
+  }
+}
+
+/* ======================================================================
+   The loud layer: living field, letter assembly, pictures, footer scene,
+   screen transition. All decorative, hidden from screen readers, never in
+   the way of the pointer, still under reduced motion.
+   ====================================================================== */
+
+/* ---------- Pixel field (src/kit/pixelField.ts) ----------
+   The canvas fills its host (for the site: the fixed .site-backdrop). It fades in once it has
+   drawn its first frame. Mark the first screen and the footer with data-field="loud" and the
+   first screen's text block with data-field="calm". */
+.pixel-field {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 600ms var(--ease-out);
+}
+.pixel-field.is-on {
+  opacity: 1;
+}
+
+/* ---------- Letters assembling (src/kit/revealText.ts) ---------- */
+.reveal-overlay {
+  pointer-events: none;
+}
+
+/* ---------- State pictures (src/kit/statePictures.ts) ---------- */
+.pic {
+  --pic: var(--archived);
+  --pic-wash: var(--archived-wash);
+  width: 48px;
+  height: 48px;
+  flex: none;
+  shape-rendering: crispEdges;
+  overflow: visible;
+}
+.pic--s {
+  width: 24px;
+  height: 24px;
+}
+.pic--l {
+  width: 96px;
+  height: 96px;
+}
+.pic[data-kind='released'] {
+  --pic: var(--released);
+  --pic-wash: var(--released-wash);
+}
+.pic[data-kind='beta'] {
+  --pic: var(--beta);
+  --pic-wash: var(--beta-wash);
+}
+.pic[data-kind='in_development'] {
+  --pic: var(--in-development);
+  --pic-wash: var(--in-development-wash);
+}
+.pic[data-kind='no-results'],
+.pic[data-kind='not-found'] {
+  --pic: var(--accent);
+  --pic-wash: var(--accent-wash);
+}
+.pic__s {
+  fill: var(--pic);
+}
+.pic__d {
+  fill: color-mix(in oklab, var(--pic) 68%, var(--ink));
+}
+.pic__w {
+  fill: var(--pic-wash);
+}
+.pic__k {
+  fill: var(--ink);
+}
+.pic__c {
+  fill: var(--pigment-sprite);
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Bubbles rise, a block hovers before it lands: one pixel at a time. */
+  .pic__float {
+    animation: pic-float 1.6s steps(2, jump-none) infinite;
+  }
+  .pic__hover {
+    animation: pic-hover 1.2s steps(2, jump-none) infinite alternate;
+  }
+}
+@keyframes pic-float {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-1px);
+  }
+}
+@keyframes pic-hover {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(1px);
+  }
+}
+
+/* ---------- Footer scene (src/kit/footerScene.ts) ---------- */
+.walk {
+  position: relative;
+  height: 112px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.walk__track {
+  position: absolute;
+  inset: 0 0 12px;
+}
+.walk__lane {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 36px;
+}
+.walk__body,
+.walk__home {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+}
+.walk__home {
+  left: auto;
+  right: max(var(--page-x), calc((100% - var(--content-max)) / 2));
+}
+/* Pixel ground: a two-tone checker of the field colours under a hairline. */
+.walk__ground {
+  position: absolute;
+  inset: auto 0 0;
+  height: 12px;
+  background:
+    linear-gradient(var(--line) 0 0) top / 100% 2px no-repeat,
+    repeating-conic-gradient(var(--field-2) 0 25%, var(--field-1) 0 50%) 0 2px / 12px 12px;
+}
+/* Standing still (reduced motion): the walkers wait in a row on the left. */
+.walk__lane {
+  transform: translateX(calc(var(--page-x) + var(--i) * 56px));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .walk__lane {
+    animation: walk-across var(--walk-time) linear var(--walk-delay) infinite;
+  }
+  .walk__body .mark__f1 {
+    animation: sprite-a 480ms steps(1) infinite;
+  }
+  .walk__body .mark__f2 {
+    animation: sprite-b 480ms steps(1) infinite;
+  }
+  .walk__home .mark__f1 {
+    animation: sprite-a 1800ms steps(1) infinite;
+  }
+  .walk__home .mark__f2 {
+    animation: sprite-b 1800ms steps(1) infinite;
+  }
+  .walk__body.is-hop,
+  .walk__home.is-hop {
+    animation: hop 420ms steps(4, jump-none);
+  }
+  .walk.is-paused * {
+    animation-play-state: paused !important;
+  }
+}
+@keyframes walk-across {
+  from {
+    transform: translateX(-60px);
+  }
+  to {
+    transform: translateX(calc(100vw + 60px));
+  }
+}
+@keyframes hop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-14px);
+  }
+  70% {
+    transform: translateY(-4px);
+  }
+}
+
+/* A card's mark hops once when the card is hovered, then keeps stepping. */
+@media (prefers-reduced-motion: no-preference) {
+  .card:hover .mark,
+  .card:hover .mark-img {
+    animation: hop 420ms steps(4, jump-none);
+  }
+}
+
+/* ---------- Screen transition: a pixel dissolve ----------
+   For the view transition of the page (src/shell/navigation.ts):
+     ::view-transition-old(root) { animation: px-dissolve-out 240ms linear both; }
+     ::view-transition-new(root) { animation: px-dissolve-in 240ms linear both; }
+   The new screen appears in square cells in ordered-dither order while the old one leaves in
+   the complementary cells, so no frame is ever empty. .px-dissolve-in on any element plays the
+   same entrance. */
+.px-dissolve-in {
+  animation: px-dissolve-in 240ms linear both;
+}
+@keyframes px-dissolve-in {
+  0% {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M0 0h8v8h-8zM16 16h8v8h-8z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M0 0h8v8h-8zM16 16h8v8h-8z'/%3E%3C/svg%3E");
+  }
+  12.5% {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M0 0h8v8h-8zM16 0h8v8h-8zM0 16h8v8h-8zM16 16h8v8h-8z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M0 0h8v8h-8zM16 0h8v8h-8zM0 16h8v8h-8zM16 16h8v8h-8z'/%3E%3C/svg%3E");
+  }
+  25% {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M0 0h8v8h-8zM16 0h8v8h-8zM8 8h8v8h-8zM0 16h8v8h-8zM16 16h8v8h-8zM24 24h8v8h-8z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M0 0h8v8h-8zM16 0h8v8h-8zM8 8h8v8h-8zM0 16h8v8h-8zM16 16h8v8h-8zM24 24h8v8h-8z'/%3E%3C/svg%3E");
+  }
+  37.5% {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M0 0h8v8h-8zM16 0h8v8h-8zM8 8h8v8h-8zM24 8h8v8h-8zM0 16h8v8h-8zM16 16h8v8h-8zM8 24h8v8h-8zM24 24h8v8h-8z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M0 0h8v8h-8zM16 0h8v8h-8zM8 8h8v8h-8zM24 8h8v8h-8zM0 16h8v8h-8zM16 16h8v8h-8zM8 24h8v8h-8zM24 24h8v8h-8z'/%3E%3C/svg%3E");
+  }
+  50% {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M0 0h8v8h-8zM8 0h8v8h-8zM16 0h8v8h-8zM8 8h8v8h-8zM24 8h8v8h-8zM0 16h8v8h-8zM16 16h8v8h-8zM24 16h8v8h-8zM8 24h8v8h-8zM24 24h8v8h-8z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M0 0h8v8h-8zM8 0h8v8h-8zM16 0h8v8h-8zM8 8h8v8h-8zM24 8h8v8h-8zM0 16h8v8h-8zM16 16h8v8h-8zM24 16h8v8h-8zM8 24h8v8h-8zM24 24h8v8h-8z'/%3E%3C/svg%3E");
+  }
+  62.5% {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M0 0h8v8h-8zM8 0h8v8h-8zM16 0h8v8h-8zM24 0h8v8h-8zM8 8h8v8h-8zM24 8h8v8h-8zM0 16h8v8h-8zM8 16h8v8h-8zM16 16h8v8h-8zM24 16h8v8h-8zM8 24h8v8h-8zM24 24h8v8h-8z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M0 0h8v8h-8zM8 0h8v8h-8zM16 0h8v8h-8zM24 0h8v8h-8zM8 8h8v8h-8zM24 8h8v8h-8zM0 16h8v8h-8zM8 16h8v8h-8zM16 16h8v8h-8zM24 16h8v8h-8zM8 24h8v8h-8zM24 24h8v8h-8z'/%3E%3C/svg%3E");
+  }
+  75% {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M0 0h8v8h-8zM8 0h8v8h-8zM16 0h8v8h-8zM24 0h8v8h-8zM0 8h8v8h-8zM8 8h8v8h-8zM24 8h8v8h-8zM0 16h8v8h-8zM8 16h8v8h-8zM16 16h8v8h-8zM24 16h8v8h-8zM8 24h8v8h-8zM16 24h8v8h-8zM24 24h8v8h-8z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M0 0h8v8h-8zM8 0h8v8h-8zM16 0h8v8h-8zM24 0h8v8h-8zM0 8h8v8h-8zM8 8h8v8h-8zM24 8h8v8h-8zM0 16h8v8h-8zM8 16h8v8h-8zM16 16h8v8h-8zM24 16h8v8h-8zM8 24h8v8h-8zM16 24h8v8h-8zM24 24h8v8h-8z'/%3E%3C/svg%3E");
+  }
+  87.5% {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+@keyframes px-dissolve-out {
+  0% {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M8 0h8v8h-8zM16 0h8v8h-8zM24 0h8v8h-8zM0 8h8v8h-8zM8 8h8v8h-8zM16 8h8v8h-8zM24 8h8v8h-8zM0 16h8v8h-8zM8 16h8v8h-8zM24 16h8v8h-8zM0 24h8v8h-8zM8 24h8v8h-8zM16 24h8v8h-8zM24 24h8v8h-8z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M8 0h8v8h-8zM16 0h8v8h-8zM24 0h8v8h-8zM0 8h8v8h-8zM8 8h8v8h-8zM16 8h8v8h-8zM24 8h8v8h-8zM0 16h8v8h-8zM8 16h8v8h-8zM24 16h8v8h-8zM0 24h8v8h-8zM8 24h8v8h-8zM16 24h8v8h-8zM24 24h8v8h-8z'/%3E%3C/svg%3E");
+  }
+  12.5% {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M8 0h8v8h-8zM24 0h8v8h-8zM0 8h8v8h-8zM8 8h8v8h-8zM16 8h8v8h-8zM24 8h8v8h-8zM8 16h8v8h-8zM24 16h8v8h-8zM0 24h8v8h-8zM8 24h8v8h-8zM16 24h8v8h-8zM24 24h8v8h-8z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M8 0h8v8h-8zM24 0h8v8h-8zM0 8h8v8h-8zM8 8h8v8h-8zM16 8h8v8h-8zM24 8h8v8h-8zM8 16h8v8h-8zM24 16h8v8h-8zM0 24h8v8h-8zM8 24h8v8h-8zM16 24h8v8h-8zM24 24h8v8h-8z'/%3E%3C/svg%3E");
+  }
+  25% {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M8 0h8v8h-8zM24 0h8v8h-8zM0 8h8v8h-8zM16 8h8v8h-8zM24 8h8v8h-8zM8 16h8v8h-8zM24 16h8v8h-8zM0 24h8v8h-8zM8 24h8v8h-8zM16 24h8v8h-8z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M8 0h8v8h-8zM24 0h8v8h-8zM0 8h8v8h-8zM16 8h8v8h-8zM24 8h8v8h-8zM8 16h8v8h-8zM24 16h8v8h-8zM0 24h8v8h-8zM8 24h8v8h-8zM16 24h8v8h-8z'/%3E%3C/svg%3E");
+  }
+  37.5% {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M8 0h8v8h-8zM24 0h8v8h-8zM0 8h8v8h-8zM16 8h8v8h-8zM8 16h8v8h-8zM24 16h8v8h-8zM0 24h8v8h-8zM16 24h8v8h-8z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M8 0h8v8h-8zM24 0h8v8h-8zM0 8h8v8h-8zM16 8h8v8h-8zM8 16h8v8h-8zM24 16h8v8h-8zM0 24h8v8h-8zM16 24h8v8h-8z'/%3E%3C/svg%3E");
+  }
+  50% {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M24 0h8v8h-8zM0 8h8v8h-8zM16 8h8v8h-8zM8 16h8v8h-8zM0 24h8v8h-8zM16 24h8v8h-8z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M24 0h8v8h-8zM0 8h8v8h-8zM16 8h8v8h-8zM8 16h8v8h-8zM0 24h8v8h-8zM16 24h8v8h-8z'/%3E%3C/svg%3E");
+  }
+  62.5% {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M0 8h8v8h-8zM16 8h8v8h-8zM0 24h8v8h-8zM16 24h8v8h-8z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M0 8h8v8h-8zM16 8h8v8h-8zM0 24h8v8h-8zM16 24h8v8h-8z'/%3E%3C/svg%3E");
+  }
+  75% {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M16 8h8v8h-8zM0 24h8v8h-8z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M16 8h8v8h-8zM0 24h8v8h-8z'/%3E%3C/svg%3E");
+  }
+  87.5% {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M0 0h0v0z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M0 0h0v0z'/%3E%3C/svg%3E");
+  }
+  100% {
+    opacity: 0;
   }
 }

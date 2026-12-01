@@ -8,8 +8,8 @@
 //   between them the field calms down to a faint texture;
 // - "calm" regions (data-field="calm", e.g. the block with the first screen's text): the field
 //   fades out around them, so text always stands on a clear field;
-// - the pointer: a lens where squares grow and take the accent colour, and the company sprite
-//   hops when the pointer comes near it.
+// - the pointer: it pushes the pixels aside, a clearing under it and a ring of grown squares
+//   in the accent around it; the company sprite hops when the pointer comes near it.
 //
 // It starts after the page is idle, draws about 20 frames a second, stops on a hidden tab and
 // when its host is off screen, and under prefers-reduced-motion draws still frames only.
@@ -22,6 +22,8 @@ export interface PixelFieldOptions {
   companyName?: string;
   /** Cell size in CSS pixels. By default 12 on wide screens, 10 on phones. */
   cell?: number;
+  /** Where data-field regions are looked up (default: the whole document). */
+  scope?: ParentNode;
 }
 
 export interface PixelField {
@@ -38,7 +40,8 @@ const QUIET = 0.26; // how much field remains far from the loud regions
 const FALLOFF = 320; // px over which a loud region fades out above and below
 const CALM_PAD = 16; // px of clear field around a calm region
 const CALM_FADE = 140; // px over which the field returns after that
-const LENS = 120; // px, radius of the pointer lens
+const LENS = 96; // px, radius of the clearing around the pointer
+const RING = 22; // px, half width of the ring around it
 const FRAME_MS = 50;
 const SPRITE_STEP_MS = 900;
 
@@ -112,8 +115,9 @@ export function startPixelField(host: HTMLElement, options: PixelFieldOptions = 
   }
 
   function collect(): void {
-    loud = [...document.querySelectorAll('[data-field="loud"]')];
-    calm = [...document.querySelectorAll('[data-field="calm"]')];
+    const scope = options.scope ?? document;
+    loud = [...scope.querySelectorAll('[data-field="loud"]')];
+    calm = [...scope.querySelectorAll('[data-field="calm"]')];
   }
 
   function resize(): void {
@@ -178,7 +182,7 @@ export function startPixelField(host: HTMLElement, options: PixelFieldOptions = 
     for (const b of louds) {
       const w = b.right - b.left;
       const h = b.bottom - b.top;
-      const s = Math.max(w, h) * 0.34;
+      const s = Math.max(w, h) * 0.22;
       masses.push({ x: b.left + w * 0.02 + Math.cos(t * 0.11) * w * 0.05, y: b.bottom - h * 0.1 + Math.sin(t * 0.13) * h * 0.06, s });
       masses.push({ x: b.right - w * 0.02 + Math.sin(t * 0.09) * w * 0.05, y: b.top + h * 0.12 + Math.cos(t * 0.12) * h * 0.06, s: s * 0.85 });
     }
@@ -188,11 +192,21 @@ export function startPixelField(host: HTMLElement, options: PixelFieldOptions = 
     let sy0 = 0;
     let sc = 0;
     let grid: boolean[][] | null = null;
-    if (sprite && louds.length) {
-      const b = louds[0];
+    const home = louds.find((b) => b.bottom > 0 && b.top < height);
+    let spriteBottom = 0;
+    if (sprite && home) {
+      const b = home;
       sc = Math.max(3, Math.round(Math.min(cols, (b.bottom - b.top) / cell) * 0.065));
-      sx0 = Math.round(b.right / cell) - Math.round(5.2 * sc);
-      sy0 = Math.round(b.bottom / cell) - Math.round(8.4 * sc);
+      spriteBottom = Math.floor(b.bottom / cell);
+      if (width < 640) {
+        // On a phone the text takes the width: the sprite stands under it, cut by the edge.
+        const under = calms.find((c) => c.top >= b.top && c.bottom <= b.bottom);
+        sx0 = cols - Math.round(5.6 * sc);
+        sy0 = under ? Math.round(under.bottom / cell) + 2 : spriteBottom - Math.round(6 * sc);
+      } else {
+        sx0 = Math.round(b.right / cell) - Math.round(5.2 * sc);
+        sy0 = spriteBottom - Math.round(8.4 * sc);
+      }
       const hop = !still && now < hopUntil ? 1 : 0;
       sy0 -= hop * sc;
       const step = still ? 0 : Math.floor((now - started) / SPRITE_STEP_MS) % 2;
@@ -205,6 +219,7 @@ export function startPixelField(host: HTMLElement, options: PixelFieldOptions = 
     }
 
     const lensOn = pointer !== null && !still && finePointer.matches;
+    const calmFade = Math.min(CALM_FADE, width * 0.12);
     const n1 = t * 0.05;
     const n2 = t * 0.035;
     for (let r = 0; r < rows; r++) {
@@ -219,35 +234,53 @@ export function startPixelField(host: HTMLElement, options: PixelFieldOptions = 
         for (const b of calms) {
           const dx = x < b.left ? b.left - x : x > b.right ? x - b.right : 0;
           const dy = y < b.top ? b.top - y : y > b.bottom ? y - b.bottom : 0;
-          calmF = Math.min(calmF, smooth(CALM_PAD, CALM_PAD + CALM_FADE, Math.hypot(dx, dy)));
+          calmF = Math.min(calmF, smooth(CALM_PAD, CALM_PAD + calmFade, Math.hypot(dx, dy)));
+        }
+        // Under the text nothing is drawn: skip the rest of the work for this cell.
+        if (calmF === 0) {
+          levels[i] = 0;
+          hot[i] = 0;
+          continue;
         }
 
         let mass = 0;
         for (const m of masses) {
           const dx = x - m.x;
           const dy = y - m.y;
-          mass += Math.exp(-(dx * dx + dy * dy) / (2 * m.s * m.s));
+          const q = (dx * dx + dy * dy) / (2 * m.s * m.s);
+          if (q < 9) mass += Math.exp(-q);
         }
-        const n = noise(c * 0.09 + n1, r * 0.09 + scroll * 0.12 - n2, 7) * 0.65 + noise(c * 0.23 - n2, r * 0.23 + n1, 13) * 0.35;
-        let v = amp * (0.22 * n + Math.min(1, mass) * (0.55 + 0.6 * n));
+        let n = noise(c * 0.09 + n1, r * 0.09 + scroll * 0.12 - n2, 7);
+        n = mass > 0.04 ? n * 0.65 + noise(c * 0.23 - n2, r * 0.23 + n1, 13) * 0.35 : n;
+        // A halftone gradient: smooth masses, the texture only roughens their edges.
+        const m = Math.min(1, mass);
+        let v = amp * (0.2 * n * n + m * (0.78 + 0.32 * (n - 0.5)));
 
         if (grid) {
+          // The sprite stands in a clearing of its own, so its silhouette reads.
           const gx = Math.floor((c - sx0) / sc);
           const gy = Math.floor((r - sy0) / sc);
           const sx = Math.floor((c - sx0 - Math.ceil(sc / 3)) / sc);
           const sy = Math.floor((r - sy0 - Math.ceil(sc / 3)) / sc);
-          if (gx >= 0 && gx < 7 && gy >= 0 && gy < 7 && grid[gy][gx]) v = Math.max(v, 0.78 * sprLoud);
-          else if (sx >= 0 && sx < 7 && sy >= 0 && sy < 7 && grid[sy][sx]) v = Math.max(v, 0.4 * sprLoud);
+          if (r >= spriteBottom) {
+            // The sprite belongs to its region: nothing of it below the region's bottom.
+          } else if (gx >= -1 && gx <= 7 && gy >= -1 && gy <= 7) v *= 1 - 0.85 * sprLoud;
+          if (r < spriteBottom) {
+            if (gx >= 0 && gx < 7 && gy >= 0 && gy < 7 && grid[gy][gx]) v = Math.max(v, 0.9 * sprLoud);
+            else if (sx >= 0 && sx < 7 && sy >= 0 && sy < 7 && grid[sy][sx]) v = Math.max(v, 0.45 * sprLoud);
+          }
         }
 
+        // The pointer pushes the pixels aside: a clearing under it and a ring of grown,
+        // lit squares around the clearing.
         let h = 0;
         if (lensOn) {
-          const dx = x - pointer!.x;
-          const dy = y - pointer!.y;
-          const lens = Math.exp(-(dx * dx + dy * dy) / (2 * LENS * LENS));
-          if (lens > 0.02) {
-            v += lens * 0.6 * (0.35 + 0.65 * calmF);
-            h = lens > 0.3 ? 1 : 0;
+          const d = Math.hypot(x - pointer!.x, y - pointer!.y);
+          if (d < LENS * 1.6) {
+            const ring = Math.exp(-((d - LENS) * (d - LENS)) / (2 * RING * RING));
+            if (d < LENS * 0.7) v *= 0.2 + 0.8 * smooth(LENS * 0.4, LENS * 0.7, d);
+            v += ring * 0.6 * calmF * calmF;
+            h = ring > 0.5 && calmF > 0.5 ? 1 : 0;
           }
         }
 
@@ -260,34 +293,33 @@ export function startPixelField(host: HTMLElement, options: PixelFieldOptions = 
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    // One pass sorts the cells into eight buckets (level 1..4, plain or under the lens), then
-    // each bucket is drawn with one fill colour.
-    const buckets: number[][] = [[], [], [], [], [], [], [], []];
-    for (let i = 0; i < levels.length; i++) {
-      if (levels[i]) buckets[(levels[i] - 1) * 2 + hot[i]].push(i);
-    }
+    // Eight batches (level 1..4, plain or lit by the pointer), one path and one fill each.
     const px = cell * dpr;
-    buckets.forEach((cells, b) => {
-      if (!cells.length) return;
+    for (let b = 0; b < 8; b++) {
       const level = (b >> 1) + 1;
+      const lit = b & 1;
       const side = Math.max(1, Math.round(px * SIZES[level]));
       const off = Math.round((px - side) / 2);
-      ctx.fillStyle = b & 1 ? palette[3] : palette[level - 1];
-      for (const i of cells) {
-        const c = i % cols;
-        const r = (i / cols) | 0;
-        ctx.fillRect(Math.round(c * px) + off, Math.round(r * px) + off, side, side);
+      ctx.fillStyle = lit ? palette[3] : palette[level - 1];
+      ctx.beginPath();
+      let any = false;
+      for (let i = 0; i < levels.length; i++) {
+        if (levels[i] !== level || hot[i] !== lit) continue;
+        ctx.rect(Math.round((i % cols) * px) + off, Math.round(((i / cols) | 0) * px) + off, side, side);
+        any = true;
       }
-    });
+      if (any) ctx.fill();
+    }
   }
 
   function loop(now: number): void {
     raf = 0;
     if (!running) return;
     render(now);
+    // Phones get fewer frames: the field moves slowly, the battery matters more.
     timer = window.setTimeout(() => {
       raf = requestAnimationFrame(loop);
-    }, FRAME_MS);
+    }, width < 640 ? FRAME_MS * 1.6 : FRAME_MS);
   }
 
   function play(): void {
@@ -357,8 +389,10 @@ export function startPixelField(host: HTMLElement, options: PixelFieldOptions = 
   }
 
   // After the first paint and the load, when the browser has a quiet moment.
-  const idle = (fn: () => void) =>
-    'requestIdleCallback' in window ? window.requestIdleCallback(fn, { timeout: 1500 }) : window.setTimeout(fn, 300);
+  const idle = (fn: () => void) => {
+    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(fn, { timeout: 1500 });
+    else setTimeout(fn, 300);
+  };
   if (document.readyState === 'complete') idle(start);
   else window.addEventListener('load', () => idle(start), { once: true });
 

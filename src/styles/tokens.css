@@ -117,6 +117,11 @@
   --accent-wash: #f6e0d3;
   --accent-shade: #7b290c;
   --focus: #a33f1e;
+  /* Pixel field (src/kit/pixelField.ts): squares from the smallest to the largest. */
+  --field-1: #eadfd1;
+  --field-2: #dfc8b2;
+  --field-3: #d29a77;
+  --field-4: #b94d23;
   --selection: #f2cdb9;
 
   --released: #218a45;
@@ -149,6 +154,10 @@
   --accent-wash: #3a2016;
   --accent-shade: #672510;
   --focus: #f08d5f;
+  --field-1: #2a211c;
+  --field-2: #3b2a21;
+  --field-3: #6e3119;
+  --field-4: #e06e3f;
   --selection: #5a2c1a;
 
   --released: #51c672;
@@ -181,6 +190,10 @@
     --accent-wash: #3a2016;
     --accent-shade: #672510;
     --focus: #f08d5f;
+    --field-1: #2a211c;
+    --field-2: #3b2a21;
+    --field-3: #6e3119;
+    --field-4: #e06e3f;
     --selection: #5a2c1a;
 
     --released: #51c672;

@@ -11,6 +11,9 @@ export function projectCard(p: Project, parent: Project | null, wide = false): H
   const summary = p.summary || p.tagline;
   // A tag that only repeats the category adds nothing next to it.
   const tags = p.tags.filter((tag) => tag.toLocaleLowerCase() !== p.category.toLocaleLowerCase());
+  // A note like "Part of Soup CLI, in beta" already names the parent: the name in it
+  // becomes the link instead of a second line that says the same.
+  const noteNamesParent = Boolean(parent && findName(p.statusNote, parent.name) >= 0);
   return h(
     'article',
     { class: `card${p.featured ? ' card--featured' : ''}${wide ? ' home-card--wide' : ''}` },
@@ -26,15 +29,11 @@ export function projectCard(p: Project, parent: Project | null, wide = false): H
           'div',
           { class: 'status-line' },
           createStatusChip(p.status),
-          p.statusNote && dataText('span', p.statusNote, { class: 'status-note' }),
+          p.statusNote && statusNote(p.statusNote, noteNamesParent ? parent : null),
         ),
         parent &&
-          h(
-            'p',
-            { class: 'home-card__part t-label t-quiet' },
-            'Part of ',
-            dataText('a', parent.name, { class: 'link', href: projectHref(parent.id) }),
-          ),
+          !noteNamesParent &&
+          h('p', { class: 'home-card__part t-label t-quiet' }, 'Part of ', parentLink(parent)),
       ),
     ),
     h(
@@ -52,4 +51,30 @@ export function projectCard(p: Project, parent: Project | null, wide = false): H
         ),
     ),
   );
+}
+
+function parentLink(parent: Project): HTMLElement {
+  return dataText('a', parent.name, { class: 'link', href: projectHref(parent.id) });
+}
+
+/** The status note, with the parent's name in it turned into a link when given. */
+function statusNote(note: string, parent: Project | null): HTMLElement {
+  const at = parent ? findName(note, parent.name) : -1;
+  if (!parent || at < 0) return dataText('span', note, { class: 'status-note' });
+  const end = at + parent.name.length;
+  return h(
+    'span',
+    { class: 'status-note', dir: 'auto' },
+    note.slice(0, at),
+    h('a', { class: 'link', href: projectHref(parent.id) }, note.slice(at, end)),
+    note.slice(end),
+  );
+}
+
+/** Where the name starts in the text, ignoring case; -1 when it is not there. */
+function findName(text: string, name: string): number {
+  if (!name) return -1;
+  const lower = text.toLocaleLowerCase();
+  // Lower-casing can change the length of some letters; then positions would not match.
+  return lower.length === text.length ? lower.indexOf(name.toLocaleLowerCase()) : -1;
 }

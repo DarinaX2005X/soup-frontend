@@ -39,3 +39,13 @@ export const prefersLessMotion = (): boolean => matchMedia('(prefers-reduced-mot
 export function projectCount(n: number): string {
   return `${n} ${n === 1 ? 'project' : 'projects'}`;
 }
+
+/** Spans on the 12-column grid for n items three to a row, with no row left part empty. */
+export function desktopSpans(n: number): number[] {
+  const spans = Array<number>(n).fill(4);
+  if (n === 1) return [12];
+  const widen = n % 3 === 2 ? 2 : n % 3 === 1 ? 4 : 0; // 2 → one row of two, 4 → two rows of two
+  for (let i = n - widen; i < n; i++) spans[i] = 6;
+  return spans;
+}
+

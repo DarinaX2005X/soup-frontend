@@ -256,10 +256,51 @@
       { value: '119.6 tok/s', label: 'training speed in that run' },
     ].forEach((h) => factsLarge.append(fact(h)));
 
-    scope.querySelectorAll('[data-empty-mark]').forEach((n) => {
-      const m = html(Kit.emptyMarkSVG({ className: 'mark--m' }));
-      m.style.color = 'var(--edge-strong)';
-      n.replaceWith(m);
+    scope.querySelectorAll('[data-empty-mark]').forEach((n, i) => {
+      n.replaceWith(html(Kit.statePictureSVG(i === 0 ? 'no-results' : 'not-found')));
+    });
+
+    // First screen: the living field behind centred text; the name assembles once.
+    const company = theme === 'light'
+      ? { name: 'Soup', tagline: 'Open-source tools to teach, check, run and protect AI models on your own hardware.', about: 'Soup builds free, open-source tools for working with AI models on your own computer.' }
+      : { name: 'Acme Labs', tagline: 'Graph stream token query fast file serve cloud secure.', about: 'Secure agent memory file edge fast review export layer token model agent team.' };
+    scope.querySelector('[data-hero-name]').textContent = company.name;
+    scope.querySelector('[data-hero-tagline]').textContent = company.tagline;
+    scope.querySelector('[data-hero-about]').textContent = company.about;
+    scope.querySelector('[data-footer-name]').textContent = company.name;
+    scope.querySelectorAll('[data-field-host]').forEach((host) => Kit.startPixelField(host, { companyName: company.name, scope }));
+    setTimeout(() => Kit.revealText(scope.querySelector('[data-hero-name]')), 300);
+
+    const pics = scope.querySelector('[data-pics]');
+    [
+      ['released', 'Ready to use'],
+      ['beta', 'In beta'],
+      ['in_development', 'In development'],
+      ['archived', 'Archived'],
+      ['other', 'Unknown status'],
+      ['no-results', 'No matches'],
+      ['not-found', 'No such page'],
+    ].forEach(([kind, label]) => {
+      const f = el('figure');
+      f.append(html(Kit.statePictureSVG(kind, { className: kind === 'released' ? 'pic--l' : '' })), el('figcaption', 't-label t-quiet', label));
+      pics.append(f);
+    });
+
+    const footerSlot = scope.querySelector('[data-footer-scene]');
+    footerSlot.replaceWith(
+      Kit.createFooterScene({
+        companyName: company.name,
+        walkers: KitData.markIds.slice(0, 7).map(([id, name]) => ({ id, name })),
+        listenOn: scope.querySelector('.kit-footer'),
+      }),
+    );
+
+    const screen = scope.querySelector('[data-transition-screen]');
+    scope.querySelector('[data-transition-mark]').replaceWith(Kit.createProjectMark('soup-zero', 'Soup Zero', { className: 'mark--m' }));
+    scope.querySelector('[data-transition-play]').addEventListener('click', () => {
+      screen.classList.remove('px-dissolve-in');
+      void screen.offsetWidth;
+      screen.classList.add('px-dissolve-in');
     });
 
     const icons = scope.querySelector('[data-icons]');

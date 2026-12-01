@@ -8,7 +8,18 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const kit = join(here, '..', 'src', 'kit');
 // Dependency order: icons before the install block that uses them.
-const files = ['icons.ts', 'projectMark.ts', 'pixelDigits.ts', 'statusChip.ts', 'installBlock.ts'];
+const files = [
+  'icons.ts',
+  'projectMark.ts',
+  'pixelDigits.ts',
+  'statusChip.ts',
+  'pixelBurst.ts',
+  'installBlock.ts',
+  'statePictures.ts',
+  'pixelField.ts',
+  'revealText.ts',
+  'footerScene.ts',
+];
 
 const body = files
   .map((file) => {
@@ -30,6 +41,11 @@ const names = [
   'pixelNumberSVG',
   'createStatusChip',
   'createInstallBlock',
+  'pixelBurst',
+  'statePictureSVG',
+  'startPixelField',
+  'revealText',
+  'createFooterScene',
 ];
 
 writeFileSync(

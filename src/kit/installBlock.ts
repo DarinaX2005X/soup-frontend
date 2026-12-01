@@ -1,6 +1,7 @@
 // Install command with a copy button. The command is data: it only ever goes in textContent.
 
 import { pixelIcon } from './icons';
+import { pixelBurst } from './pixelBurst';
 
 const DONE_MS = 1600;
 
@@ -78,6 +79,7 @@ export function createInstallBlock(command: string, label = 'Install command'): 
       icon.innerHTML = pixelIcon('check');
       text.textContent = 'Copied';
       live.textContent = 'Command copied';
+      pixelBurst(button);
     } else {
       selectContents(code);
       text.textContent = 'Press Ctrl+C';

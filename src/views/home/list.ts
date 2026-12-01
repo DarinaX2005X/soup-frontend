@@ -11,25 +11,16 @@ import {
   type Project,
   type ProjectFilter,
   type Site,
-  type StatusKind,
 } from '../../data';
 import { dataText, h } from '../../dom';
 import { emptyMarkSVG, pixelIcon } from '../../kit';
 import { homeHref, parseHash } from '../../router';
 import { projectCard } from './card';
 import { renderSummary } from './summary';
-import { kitNode, prefersLessMotion, projectCount } from './parts';
+import { desktopSpans, kitNode, prefersLessMotion, projectCount } from './parts';
 
 type Filter = Required<ProjectFilter>;
 const NO_FILTER: Filter = { query: '', status: '', category: '', tag: '' };
-
-// What each readiness means for someone deciding whether to try a project.
-const GROUP_NOTES: Partial<Record<StatusKind, string>> = {
-  released: 'You can start using these today.',
-  beta: 'These work, but are still being tested and may change.',
-  in_development: 'Still being built and not ready to use yet.',
-  archived: 'No longer worked on. Kept here for reference.',
-};
 
 // Search and filters help from a handful of projects up; for two or three they are noise.
 const TOOLS_FROM = 4;
@@ -194,7 +185,6 @@ function groupSection(
   byId: Map<string, Project>,
 ): HTMLElement {
   const id = `home-group-${index}`;
-  const note = GROUP_NOTES[group.kind];
   return h(
     'section',
     { class: 'home-group', 'aria-labelledby': id, 'data-key': group.key },
@@ -208,7 +198,6 @@ function groupSection(
         ' ',
         h('span', { class: 't-quiet t-num' }, String(group.projects.length)),
       ),
-      note && h('p', { class: 'home-group__note t-body t-quiet' }, note),
     ),
     h(
       'ul',
@@ -219,23 +208,23 @@ function groupSection(
 }
 
 /**
- * Featured projects first, two to a row on large screens (an odd last one takes the whole
- * row), then the others with each child right after its parent. A project alone in its
- * group takes the whole row too, so one project never looks like a gap.
+ * Featured projects first, then the others with each child right after its parent.
+ * Every row is filled whatever the count: featured cards go two to a row, the others three
+ * (two on tablets), and the last ones widen to close the row. A card that has a whole row
+ * to itself shows the project on the left and what it does on the right.
  */
 function cardItems(projects: Project[], byId: Map<string, Project>): HTMLElement[] {
   const featured = projects.filter((p) => p.featured);
   const rest = nestChildren(projects.filter((p) => !p.featured));
   const parentOf = (p: Project) => (p.parentId ? byId.get(p.parentId) ?? null : null);
+  const item = (p: Project, desk: number, tablet: number) =>
+    h('li', { 'data-desk': String(desk), 'data-tablet': String(tablet) }, projectCard(p, parentOf(p), desk === 12));
+
+  const featuredDesk = featured.map((_, i) => (featured.length % 2 === 1 && i === featured.length - 1 ? 12 : 6));
+  const restDesk = desktopSpans(rest.length);
   return [
-    ...featured.map((p, i) => {
-      const wide = i === featured.length - 1 && featured.length % 2 === 1;
-      return h('li', { class: wide ? 'home-cards__wide' : 'home-cards__half' }, projectCard(p, parentOf(p), wide));
-    }),
-    ...rest.map((p) => {
-      const wide = projects.length === 1;
-      return h('li', { class: wide ? 'home-cards__wide' : '' }, projectCard(p, parentOf(p), wide));
-    }),
+    ...featured.map((p, i) => item(p, featuredDesk[i], 8)),
+    ...rest.map((p, i) => item(p, restDesk[i], rest.length % 2 === 1 && i === rest.length - 1 ? 8 : 4)),
   ];
 }
 

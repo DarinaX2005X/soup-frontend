@@ -436,7 +436,57 @@ function createStatusChip(status            )                  {
   return chip;
 }
 
+// A small burst of pixels from a control, for a done action (a command copied).
+// Decorative, outside the control, never in the way of the pointer; nothing under reduced motion.
+
+                               
+                                                                               
+                 
+                          
+                 
+ 
+
+function pixelBurst(anchor         , options               = {})       {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !anchor.isConnected) return;
+  const rect = anchor.getBoundingClientRect();
+  const cs = getComputedStyle(anchor);
+  const color = options.color ?? (cs.getPropertyValue('--released').trim() || cs.color);
+  const count = options.count ?? 10;
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  for (let i = 0; i < count; i++) {
+    const bit = document.createElement('span');
+    bit.setAttribute('aria-hidden', 'true');
+    const size = i % 3 === 0 ? 6 : 4;
+    Object.assign(bit.style, {
+      position: 'fixed',
+      left: `${Math.round(cx - size / 2)}px`,
+      top: `${Math.round(cy - size / 2)}px`,
+      width: `${size}px`,
+      height: `${size}px`,
+      background: color,
+      pointerEvents: 'none',
+      zIndex: '40',
+    });
+    document.body.append(bit);
+    const angle = (i / count) * Math.PI * 2 + (i % 2 ? 0.25 : -0.1);
+    const reach = rect.width / 2 + 14 + (i % 3) * 8;
+    const dx = Math.round(Math.cos(angle) * reach);
+    const dy = Math.round(Math.sin(angle) * (rect.height / 2 + 14 + (i % 3) * 6));
+    const animation = bit.animate(
+      [
+        { transform: 'translate(0, 0)', opacity: 1 },
+        { transform: `translate(${Math.round(dx * 0.7)}px, ${Math.round(dy * 0.7)}px)`, opacity: 1, offset: 0.6 },
+        { transform: `translate(${dx}px, ${dy}px)`, opacity: 0 },
+      ],
+      { duration: 460, easing: 'steps(6, end)' },
+    );
+    animation.onfinish = () => bit.remove();
+  }
+}
+
 // Install command with a copy button. The command is data: it only ever goes in textContent.
+
 
 
 const DONE_MS = 1600;
@@ -515,6 +565,7 @@ function createInstallBlock(command        , label = 'Install command')         
       icon.innerHTML = pixelIcon('check');
       text.textContent = 'Copied';
       live.textContent = 'Command copied';
+      pixelBurst(button);
     } else {
       selectContents(code);
       text.textContent = 'Press Ctrl+C';
@@ -532,5 +583,787 @@ function createInstallBlock(command        , label = 'Install command')         
   return block;
 }
 
-window.Kit = { pixelIcon, projectMarkSVG, createProjectMark, companyMarkSVG, emptyMarkSVG, markSpec, PIGMENTS, pixelNumberSVG, createStatusChip, createInstallBlock };
+// Small pixel pictures for the states a visitor meets: the four readiness groups, an unknown
+// status, a search with no results and an address with no project. They are general, never
+// about one project, and drawn on a 12 × 12 grid in the same pixel language as the marks.
+//
+// Letters in the drawings: s status colour, d its shade, w its wash, k ink, c cream,
+// b and h parts that move (a bubble, a block on its way), . empty.
+// Colours come from CSS (.pic[data-kind]); moving parts rest under reduced motion.
+
+                                                                                                                     
+
+const PICTURES                                         = {
+  // A finished tile with a check: ready to use.
+  released: [
+    '.ssssssssss.',
+    'ssssssssssss',
+    'ssssssssssss',
+    'sssssssssccs',
+    'ssssssssccss',
+    'sccssssccsss',
+    'ssccssccssss',
+    'sssccccsssss',
+    'ssssccssssss',
+    'ssssssssssss',
+    'dddddddddddd',
+    '.dddddddddd.',
+  ],
+  // A flask with bubbles rising: being tried out.
+  beta: [
+    '...kkkkkk...',
+    '....kwwk..b.',
+    '....kwwk.b..',
+    '....kwwk....',
+    '...kwwwwk.b.',
+    '..kwwwwwwk..',
+    '.kwwwwbwwwk.',
+    'kssssssssssk',
+    'ksssssdssssk',
+    'kssssssssssk',
+    'kssssssssssk',
+    '.kkkkkkkkkk.',
+  ],
+  // Blocks being stacked, one still on its way to its place: being built.
+  in_development: [
+    '......hhhh..',
+    '......hhhh..',
+    '......HHHH..',
+    '............',
+    '............',
+    '......k..k..',
+    '..ssss......',
+    '..ssss......',
+    '..ddddk..k..',
+    'sssswwwwssss',
+    'sssswwwwssss',
+    'dddddddddddd',
+  ],
+  // A closed archive box.
+  archived: [
+    '............',
+    'ssssssssssss',
+    'ssssssssssss',
+    'dddddddddddd',
+    '.dwwwwwwwwd.',
+    '.dwwwwwwwwd.',
+    '.dwwwkkwwwd.',
+    '.dwwwwwwwwd.',
+    '.dwwwwwwwwd.',
+    '.dwwwwwwwwd.',
+    '.dddddddddd.',
+    '............',
+  ],
+  // A plain question: a status nobody defined.
+  other: [
+    '............',
+    '...ssssss...',
+    '..ss....ss..',
+    '..ss....ss..',
+    '........ss..',
+    '.......ss...',
+    '.....sss....',
+    '.....ss.....',
+    '............',
+    '.....ss.....',
+    '.....ss.....',
+    '............',
+  ],
+  // A lens over nothing: no project matches.
+  'no-results': [
+    '..kkkkk.....',
+    '.kwwwwwk....',
+    'kwwwwwwwk...',
+    'kwwwwwwwk...',
+    'kwwwwwwwk...',
+    '.kwwwwwk....',
+    '..kkkkkss...',
+    '.......sss..',
+    '........sss.',
+    '.........sss',
+    '..........s.',
+    '............',
+  ],
+  // A question in a viewfinder: nothing at this address.
+  'not-found': [
+    'kkk......kkk',
+    'k..........k',
+    'k...ssss...k',
+    '...ss..ss...',
+    '.......ss...',
+    '......ss....',
+    '.....ss.....',
+    '.....ss.....',
+    '............',
+    'k....ss....k',
+    'k..........k',
+    'kkk......kkk',
+  ],
+};
+
+const CLASS                         = {
+  s: 'pic__s',
+  d: 'pic__d',
+  w: 'pic__w',
+  k: 'pic__k',
+  c: 'pic__c',
+  b: 'pic__s pic__float',
+  h: 'pic__s pic__hover',
+  H: 'pic__d pic__hover',
+};
+
+                                 
+                                                  
+                     
+ 
+
+/** SVG markup of a state picture. Decorative: the state is always said in words next to it. */
+function statePictureSVG(kind             , options                 = {})         {
+  if (!(kind in PICTURES)) kind = 'other';
+  const rows = PICTURES[kind];
+  const paths = new Map                ();
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      const cls = CLASS[row[x]];
+      if (cls) paths.set(cls, (paths.get(cls) ?? '') + `M${x} ${y}h1v1h-1z`);
+    }
+  });
+  const body = [...paths].map(([cls, d]) => `<path class="${cls}" d="${d}"/>`).join('');
+  const cls = ['pic', options.className ?? ''].join(' ').trim().replace(/[^\w\s-]/g, '');
+  return (
+    `<svg class="${cls}" data-kind="${kind}" viewBox="0 0 12 12" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">` +
+    body +
+    `</svg>`
+  );
+}
+
+// The living pixel field behind the page: a pixel halftone. The page is divided into square
+// cells; each cell holds one square whose size and colour follow a slow field of light, so
+// light reads as pixels growing and shrinking rather than as a gradient.
+//
+// What shapes the field:
+// - "loud" regions (elements with data-field="loud", e.g. the first screen and the footer):
+//   two masses of light anchored to their corners and a giant sprite of the company mark;
+//   between them the field calms down to a faint texture;
+// - "calm" regions (data-field="calm", e.g. the block with the first screen's text): the field
+//   fades out around them, so text always stands on a clear field;
+// - the pointer: it pushes the pixels aside, a clearing under it and a ring of grown squares
+//   in the accent around it; the company sprite hops when the pointer comes near it.
+//
+// It starts after the page is idle, draws about 20 frames a second, stops on a hidden tab and
+// when its host is off screen, and under prefers-reduced-motion draws still frames only.
+// Colours come from --field-1 … --field-4 on the host, so both themes are designed in CSS.
+
+
+const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
+// Square side for levels 1..4 as a share of the cell.
+const SIZES = [0, 0.25, 0.42, 0.6, 0.82];
+const QUIET = 0.26; // how much field remains far from the loud regions
+const FALLOFF = 320; // px over which a loud region fades out above and below
+const CALM_PAD = 16; // px of clear field around a calm region
+const CALM_FADE = 140; // px over which the field returns after that
+const LENS = 96; // px, radius of the clearing around the pointer
+const RING = 22; // px, half width of the ring around it
+const FRAME_MS = 50;
+const SPRITE_STEP_MS = 900;
+
+function hash2(x        , y        , seed        )         {
+  let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ seed;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function noise(x        , y        , seed        )         {
+  const xi = Math.floor(x);
+  const yi = Math.floor(y);
+  const xf = x - xi;
+  const yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf);
+  const v = yf * yf * (3 - 2 * yf);
+  const a = hash2(xi, yi, seed);
+  const b = hash2(xi + 1, yi, seed);
+  const c = hash2(xi, yi + 1, seed);
+  const d = hash2(xi + 1, yi + 1, seed);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+
+const smooth = (e0        , e1        , x        ) => {
+  const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
+  return t * t * (3 - 2 * t);
+};
+
+               
+               
+              
+                
+                 
+ 
+
+function startPixelField(host             , options                    = {})             {
+  const canvas = document.createElement('canvas');
+  canvas.className = 'pixel-field';
+  canvas.setAttribute('aria-hidden', 'true');
+  host.append(canvas);
+  const ctx = canvas.getContext('2d', { alpha: true }) ;
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
+  const sprite = options.companyName ? markSpec('\u0000company', options.companyName) : null;
+
+  let palette           = [];
+  let width = 0;
+  let height = 0;
+  let cell = 12;
+  let cols = 0;
+  let rows = 0;
+  let dpr = 1;
+  let levels = new Uint8Array(0);
+  let hot = new Uint8Array(0);
+  let loud            = [];
+  let calm            = [];
+  let frame = 0;
+  let timer = 0;
+  let raf = 0;
+  let running = false;
+  let visible = true;
+  let stopped = false;
+  let pointer                                  = null;
+  let hopUntil = 0;
+  const started = performance.now();
+
+  function readPalette()       {
+    const cs = getComputedStyle(host);
+    palette = [1, 2, 3, 4].map((i) => cs.getPropertyValue(`--field-${i}`).trim() || 'transparent');
+  }
+
+  function collect()       {
+    const scope = options.scope ?? document;
+    loud = [...scope.querySelectorAll('[data-field="loud"]')];
+    calm = [...scope.querySelectorAll('[data-field="calm"]')];
+  }
+
+  function resize()       {
+    const rect = host.getBoundingClientRect();
+    width = Math.max(1, Math.round(rect.width));
+    height = Math.max(1, Math.round(rect.height));
+    cell = options.cell ?? (width < 640 ? 10 : 12);
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    cols = Math.ceil(width / cell);
+    rows = Math.ceil(height / cell);
+    canvas.width = Math.round(cols * cell * dpr);
+    canvas.height = Math.round(rows * cell * dpr);
+    canvas.style.width = `${cols * cell}px`;
+    canvas.style.height = `${rows * cell}px`;
+    levels = new Uint8Array(cols * rows);
+    hot = new Uint8Array(cols * rows);
+  }
+
+  function boxesOf(list           , origin         )        {
+    const out        = [];
+    for (const el of list) {
+      if (!el.isConnected) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) continue;
+      out.push({ left: r.left - origin.left, top: r.top - origin.top, right: r.right - origin.left, bottom: r.bottom - origin.top });
+    }
+    return out;
+  }
+
+  function render(now        )       {
+    if (frame % 40 === 0) {
+      collect();
+      readPalette();
+    }
+    frame++;
+    const origin = host.getBoundingClientRect();
+    if (Math.round(origin.width) !== width || Math.round(origin.height) !== height) resize();
+
+    const still = reduce.matches;
+    const t = still ? 0 : (now - started) / 1000;
+    const scroll = still ? 0 : window.scrollY / cell;
+    const louds = boxesOf(loud, origin);
+    const calms = boxesOf(calm, origin);
+
+    // Loudness of each row: 1 inside a loud region, fading out above and below it.
+    const rowAmp = new Float32Array(rows);
+    const rowLoud = new Float32Array(rows);
+    for (let r = 0; r < rows; r++) {
+      const y = (r + 0.5) * cell;
+      let l = 0;
+      for (const b of louds) {
+        const d = y < b.top ? b.top - y : y > b.bottom ? y - b.bottom : 0;
+        l = Math.max(l, 1 - smooth(0, FALLOFF, d));
+      }
+      rowLoud[r] = l;
+      rowAmp[r] = QUIET + (1 - QUIET) * l;
+    }
+
+    // Masses of light: one off the lower left corner of each loud region, one off the upper
+    // right, each drifting slowly on its own circle.
+    const masses                                             = [];
+    for (const b of louds) {
+      const w = b.right - b.left;
+      const h = b.bottom - b.top;
+      const s = Math.max(w, h) * 0.22;
+      masses.push({ x: b.left + w * 0.02 + Math.cos(t * 0.11) * w * 0.05, y: b.bottom - h * 0.1 + Math.sin(t * 0.13) * h * 0.06, s });
+      masses.push({ x: b.right - w * 0.02 + Math.sin(t * 0.09) * w * 0.05, y: b.top + h * 0.12 + Math.cos(t * 0.12) * h * 0.06, s: s * 0.85 });
+    }
+
+    // The company sprite, cut by the right edge of the first loud region.
+    let sx0 = 0;
+    let sy0 = 0;
+    let sc = 0;
+    let grid                     = null;
+    const home = louds.find((b) => b.bottom > 0 && b.top < height);
+    let spriteBottom = 0;
+    if (sprite && home) {
+      const b = home;
+      sc = Math.max(3, Math.round(Math.min(cols, (b.bottom - b.top) / cell) * 0.065));
+      spriteBottom = Math.floor(b.bottom / cell);
+      if (width < 640) {
+        // On a phone the text takes the width: the sprite stands under it, cut by the edge.
+        const under = calms.find((c) => c.top >= b.top && c.bottom <= b.bottom);
+        sx0 = cols - Math.round(5.6 * sc);
+        sy0 = under ? Math.round(under.bottom / cell) + 2 : spriteBottom - Math.round(6 * sc);
+      } else {
+        sx0 = Math.round(b.right / cell) - Math.round(5.2 * sc);
+        sy0 = spriteBottom - Math.round(8.4 * sc);
+      }
+      const hop = !still && now < hopUntil ? 1 : 0;
+      sy0 -= hop * sc;
+      const step = still ? 0 : Math.floor((now - started) / SPRITE_STEP_MS) % 2;
+      grid = step ? sprite.frameB : sprite.frameA;
+      if (pointer && !still) {
+        const px = pointer.x / cell;
+        const py = pointer.y / cell;
+        if (px > sx0 - sc && px < sx0 + 8 * sc && py > sy0 - sc && py < sy0 + 8 * sc && now > hopUntil + 400) hopUntil = now + 320;
+      }
+    }
+
+    const lensOn = pointer !== null && !still && finePointer.matches;
+    const calmFade = Math.min(CALM_FADE, width * 0.12);
+    const n1 = t * 0.05;
+    const n2 = t * 0.035;
+    for (let r = 0; r < rows; r++) {
+      const y = (r + 0.5) * cell;
+      const amp = rowAmp[r];
+      const sprLoud = rowLoud[r];
+      for (let c = 0; c < cols; c++) {
+        const x = (c + 0.5) * cell;
+        const i = r * cols + c;
+
+        let calmF = 1;
+        for (const b of calms) {
+          const dx = x < b.left ? b.left - x : x > b.right ? x - b.right : 0;
+          const dy = y < b.top ? b.top - y : y > b.bottom ? y - b.bottom : 0;
+          calmF = Math.min(calmF, smooth(CALM_PAD, CALM_PAD + calmFade, Math.hypot(dx, dy)));
+        }
+        // Under the text nothing is drawn: skip the rest of the work for this cell.
+        if (calmF === 0) {
+          levels[i] = 0;
+          hot[i] = 0;
+          continue;
+        }
+
+        let mass = 0;
+        for (const m of masses) {
+          const dx = x - m.x;
+          const dy = y - m.y;
+          const q = (dx * dx + dy * dy) / (2 * m.s * m.s);
+          if (q < 9) mass += Math.exp(-q);
+        }
+        let n = noise(c * 0.09 + n1, r * 0.09 + scroll * 0.12 - n2, 7);
+        n = mass > 0.04 ? n * 0.65 + noise(c * 0.23 - n2, r * 0.23 + n1, 13) * 0.35 : n;
+        // A halftone gradient: smooth masses, the texture only roughens their edges.
+        const m = Math.min(1, mass);
+        let v = amp * (0.2 * n * n + m * (0.78 + 0.32 * (n - 0.5)));
+
+        if (grid) {
+          // The sprite stands in a clearing of its own, so its silhouette reads.
+          const gx = Math.floor((c - sx0) / sc);
+          const gy = Math.floor((r - sy0) / sc);
+          const sx = Math.floor((c - sx0 - Math.ceil(sc / 3)) / sc);
+          const sy = Math.floor((r - sy0 - Math.ceil(sc / 3)) / sc);
+          if (r >= spriteBottom) {
+            // The sprite belongs to its region: nothing of it below the region's bottom.
+          } else if (gx >= -1 && gx <= 7 && gy >= -1 && gy <= 7) v *= 1 - 0.85 * sprLoud;
+          if (r < spriteBottom) {
+            if (gx >= 0 && gx < 7 && gy >= 0 && gy < 7 && grid[gy][gx]) v = Math.max(v, 0.9 * sprLoud);
+            else if (sx >= 0 && sx < 7 && sy >= 0 && sy < 7 && grid[sy][sx]) v = Math.max(v, 0.45 * sprLoud);
+          }
+        }
+
+        // The pointer pushes the pixels aside: a clearing under it and a ring of grown,
+        // lit squares around the clearing.
+        let h = 0;
+        if (lensOn) {
+          const d = Math.hypot(x - pointer .x, y - pointer .y);
+          if (d < LENS * 1.6) {
+            const ring = Math.exp(-((d - LENS) * (d - LENS)) / (2 * RING * RING));
+            if (d < LENS * 0.7) v *= 0.2 + 0.8 * smooth(LENS * 0.4, LENS * 0.7, d);
+            v += ring * 0.6 * calmF * calmF;
+            h = ring > 0.5 && calmF > 0.5 ? 1 : 0;
+          }
+        }
+
+        v *= calmF;
+        const level = Math.min(4, Math.floor(v * 4 + BAYER4[(r & 3) * 4 + (c & 3)] * 0.999));
+        levels[i] = level < 0 ? 0 : level;
+        hot[i] = h;
+      }
+    }
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // Eight batches (level 1..4, plain or lit by the pointer), one path and one fill each.
+    const px = cell * dpr;
+    for (let b = 0; b < 8; b++) {
+      const level = (b >> 1) + 1;
+      const lit = b & 1;
+      const side = Math.max(1, Math.round(px * SIZES[level]));
+      const off = Math.round((px - side) / 2);
+      ctx.fillStyle = lit ? palette[3] : palette[level - 1];
+      ctx.beginPath();
+      let any = false;
+      for (let i = 0; i < levels.length; i++) {
+        if (levels[i] !== level || hot[i] !== lit) continue;
+        ctx.rect(Math.round((i % cols) * px) + off, Math.round(((i / cols) | 0) * px) + off, side, side);
+        any = true;
+      }
+      if (any) ctx.fill();
+    }
+  }
+
+  function loop(now        )       {
+    raf = 0;
+    if (!running) return;
+    render(now);
+    // Phones get fewer frames: the field moves slowly, the battery matters more.
+    timer = window.setTimeout(() => {
+      raf = requestAnimationFrame(loop);
+    }, width < 640 ? FRAME_MS * 1.6 : FRAME_MS);
+  }
+
+  function play()       {
+    if (stopped) return;
+    const should = visible && !document.hidden;
+    if (reduce.matches) {
+      running = false;
+      if (should) requestAnimationFrame(render);
+      return;
+    }
+    if (should && !running) {
+      running = true;
+      raf = requestAnimationFrame(loop);
+    } else if (!should && running) {
+      running = false;
+      cancelAnimationFrame(raf);
+      clearTimeout(timer);
+    }
+  }
+
+  const onVisibility = () => play();
+  const onPointer = (e              ) => {
+    const r = host.getBoundingClientRect();
+    pointer = { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+  const onLeave = () => {
+    pointer = null;
+  };
+  // Under reduced motion the frame is still redrawn on scroll, so the field calms down as
+  // the first screen leaves; nothing travels.
+  let scrollQueued = false;
+  const onScroll = () => {
+    if (!reduce.matches || scrollQueued) return;
+    scrollQueued = true;
+    requestAnimationFrame((now) => {
+      scrollQueued = false;
+      render(now);
+    });
+  };
+  const onTheme = () => {
+    readPalette();
+    if (!running) requestAnimationFrame(render);
+  };
+  const io = new IntersectionObserver((entries) => {
+    visible = entries.some((e) => e.isIntersecting);
+    play();
+  });
+  const themeWatch = new MutationObserver(onTheme);
+  const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+
+  function start()       {
+    if (stopped) return;
+    resize();
+    collect();
+    readPalette();
+    io.observe(host);
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pointermove', onPointer, { passive: true });
+    document.documentElement.addEventListener('pointerleave', onLeave);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    reduce.addEventListener('change', play);
+    darkQuery.addEventListener('change', onTheme);
+    themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    canvas.classList.add('is-on');
+    play();
+  }
+
+  // After the first paint and the load, when the browser has a quiet moment.
+  const idle = (fn            ) => {
+    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(fn, { timeout: 1500 });
+    else setTimeout(fn, 300);
+  };
+  if (document.readyState === 'complete') idle(start);
+  else window.addEventListener('load', () => idle(start), { once: true });
+
+  return {
+    stop() {
+      stopped = true;
+      running = false;
+      cancelAnimationFrame(raf);
+      clearTimeout(timer);
+      io.disconnect();
+      themeWatch.disconnect();
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pointermove', onPointer);
+      document.documentElement.removeEventListener('pointerleave', onLeave);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      reduce.removeEventListener('change', play);
+      darkQuery.removeEventListener('change', onTheme);
+      canvas.remove();
+    },
+    redraw() {
+      collect();
+      if (!running && !stopped && width) requestAnimationFrame(render);
+    },
+  };
+}
+
+// Letters assembling from pixels, the way the company's videos build every letter.
+// The text is in the DOM and readable from the first paint; over it, one letter after another
+// flashes as a coarse pixel mosaic of its own shape in the accent colour, refines in three
+// steps and disappears, leaving the real letter. Runs once per element, after the fonts are
+// ready, and does nothing under prefers-reduced-motion, for right-to-left and CJK text
+// (their letters do not stand alone) and for texts longer than a heading.
+
+const STAGGER_MS = 38;
+const STEP_MS = 70;
+const STEPS = [6, 12, 24]; // blocks per font size: coarse, middle, fine
+const MAX_CHARS = 64;
+const SKIP = /[֐-ࣿיִ-﷿ﹰ-﻿฀-໿ᄀ-ᇿ　-鿿가-힯\u{1f000}-\u{1faff}]/u;
+
+const done = new WeakSet         ();
+
+                 
+            
+            
+            
+            
+                                                                           
+                                                
+ 
+
+function graphemes(text        )           {
+  const Seg = (Intl                                                                                                                    ).Segmenter;
+  return Seg ? [...new Seg(undefined, { granularity: 'grapheme' }).segment(text)].map((s) => s.segment) : [...text];
+}
+
+                                
+                                                                       
+                 
+                                              
+                 
+ 
+
+/** Plays the pixel assembly over the text of `element` once. Returns when it has finished. */
+async function revealText(element             , options                = {})                {
+  if (done.has(element)) return;
+  done.add(element);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const text = element.textContent ?? '';
+  if (!text.trim() || text.length > MAX_CHARS || SKIP.test(text)) return;
+  try {
+    await document.fonts.ready;
+  } catch {
+    // Fonts API missing: draw with whatever is loaded.
+  }
+  if (!element.isConnected) return;
+
+  const cs = getComputedStyle(element);
+  const color = options.color ?? (cs.getPropertyValue('--accent').trim() || cs.color);
+  const font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  const fontSize = parseFloat(cs.fontSize);
+  const box = element.getBoundingClientRect();
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+
+  // Where each letter is, from the text nodes as laid out.
+  const glyphs          = [];
+  const scratch = document.createElement('canvas');
+  const sctx = scratch.getContext('2d', { willReadFrequently: true }) ;
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    let offset = 0;
+    for (const g of graphemes(node.nodeValue ?? '')) {
+      const start = offset;
+      offset += g.length;
+      if (!g.trim()) continue;
+      range.setStart(node, start);
+      range.setEnd(node, offset);
+      const rect = range.getClientRects()[0];
+      if (!rect || rect.width < 1) continue;
+      const w = Math.ceil(rect.width * dpr);
+      const h = Math.ceil(rect.height * dpr);
+      scratch.width = w;
+      scratch.height = h;
+      sctx.font = font.replace(cs.fontSize, `${fontSize * dpr}px`);
+      sctx.textBaseline = 'alphabetic';
+      const m = sctx.measureText(g);
+      const ascent = m.fontBoundingBoxAscent ?? fontSize * dpr * 0.8;
+      const descent = m.fontBoundingBoxDescent ?? fontSize * dpr * 0.2;
+      sctx.clearRect(0, 0, w, h);
+      sctx.fillStyle = '#000';
+      sctx.fillText(g, 0, (h - (ascent + descent)) / 2 + ascent);
+      const alpha = sctx.getImageData(0, 0, w, h).data;
+      const steps = STEPS.map((per) => {
+        const size = Math.max(2, Math.round((fontSize * dpr) / per));
+        const blocks                                  = [];
+        for (let by = 0; by < h; by += size) {
+          for (let bx = 0; bx < w; bx += size) {
+            const cx = Math.min(w - 1, bx + (size >> 1));
+            const cy = Math.min(h - 1, by + (size >> 1));
+            if (alpha[(cy * w + cx) * 4 + 3] > 110) blocks.push([bx, by, size]);
+          }
+        }
+        return blocks;
+      });
+      glyphs.push({ x: (rect.left - box.left) * dpr, y: (rect.top - box.top) * dpr, w, h, steps });
+    }
+  }
+  range.detach();
+  if (!glyphs.length) return;
+
+  // The overlay sits over the element in the page, never inside it.
+  const overlay = document.createElement('canvas');
+  overlay.className = 'reveal-overlay';
+  overlay.setAttribute('aria-hidden', 'true');
+  overlay.width = Math.ceil(box.width * dpr);
+  overlay.height = Math.ceil(box.height * dpr);
+  Object.assign(overlay.style, {
+    position: 'absolute',
+    left: `${box.left + window.scrollX}px`,
+    top: `${box.top + window.scrollY}px`,
+    width: `${box.width}px`,
+    height: `${box.height}px`,
+    pointerEvents: 'none',
+    zIndex: '2',
+  });
+  document.body.append(overlay);
+  const ctx = overlay.getContext('2d') ;
+  ctx.fillStyle = color;
+
+  const delay = options.delay ?? 0;
+  const total = delay + glyphs.length * STAGGER_MS + STEPS.length * STEP_MS;
+  const t0 = performance.now();
+  await new Promise      ((resolve) => {
+    const tick = (now        ) => {
+      const t = now - t0;
+      ctx.clearRect(0, 0, overlay.width, overlay.height);
+      glyphs.forEach((g, i) => {
+        const local = t - delay - i * STAGGER_MS;
+        if (local < 0) return;
+        const step = Math.floor(local / STEP_MS);
+        if (step >= STEPS.length) return;
+        for (const [bx, by, size] of g.steps[step]) ctx.fillRect(Math.round(g.x + bx), Math.round(g.y + by), size, size);
+      });
+      if (t < total && overlay.isConnected) requestAnimationFrame(tick);
+      else resolve();
+    };
+    requestAnimationFrame(tick);
+  });
+  overlay.remove();
+}
+
+// The footer as a place: a strip of pixel ground with the company mark standing on it like a
+// landmark, and a few project marks walking across, stepping between their two frames. When the
+// pointer passes over a walker, it hops. Only a handful walk (the caller picks them, up to
+// five); the footer never lines up every project.
+//
+// Decorative and hidden from screen readers. It listens to the pointer on `listenOn` (the
+// footer) and never takes clicks. Walking pauses when the scene is off screen; under reduced
+// motion the marks stand still in a row.
+
+
+const MAX_WALKERS = 5;
+const WALK_SECONDS = 34;
+
+function fromMarkup(markup        )          {
+  const t = document.createElement('template');
+  t.innerHTML = markup;
+  return t.content.firstElementChild ;
+}
+
+function createFooterScene(options                    )              {
+  const scene = document.createElement('div');
+  scene.className = 'walk';
+  scene.setAttribute('aria-hidden', 'true');
+  // The pixel field keeps clear around the walkers, so they read against a calm sky.
+  scene.dataset.field = 'calm';
+
+  const track = document.createElement('div');
+  track.className = 'walk__track';
+  const walkers = options.walkers.slice(0, MAX_WALKERS);
+  walkers.forEach((p, i) => {
+    const lane = document.createElement('div');
+    lane.className = 'walk__lane';
+    // Spread over the loop so they never bunch up; a little variation in pace.
+    lane.style.setProperty('--walk-delay', `${(-WALK_SECONDS * i) / Math.max(walkers.length, 1)}s`);
+    lane.style.setProperty('--walk-time', `${WALK_SECONDS + (i % 2) * 4}s`);
+    lane.style.setProperty('--i', String(i));
+    const body = document.createElement('div');
+    body.className = 'walk__body mark-host';
+    body.append(fromMarkup(projectMarkSVG(p.id, p.name, { className: 'mark--s' })));
+    lane.append(body);
+    track.append(lane);
+  });
+
+  if (options.companyName) {
+    const home = document.createElement('div');
+    home.className = 'walk__home mark-host';
+    home.append(fromMarkup(companyMarkSVG(options.companyName, { className: 'mark--m' })));
+    track.append(home);
+  }
+
+  const ground = document.createElement('div');
+  ground.className = 'walk__ground';
+  scene.append(track, ground);
+
+  // Hop when the pointer passes over a walker.
+  const onMove = (e              ) => {
+    for (const body of scene.querySelectorAll             ('.walk__body, .walk__home')) {
+      const r = body.getBoundingClientRect();
+      const near = Math.abs(e.clientX - (r.left + r.width / 2)) < r.width && e.clientY > r.top - 80 && e.clientY < r.bottom + 40;
+      if (near && !body.classList.contains('is-hop')) {
+        body.classList.add('is-hop');
+        window.setTimeout(() => body.classList.remove('is-hop'), 420);
+      }
+    }
+  };
+
+  const io = new IntersectionObserver((entries) => {
+    scene.classList.toggle('is-paused', !entries.some((e) => e.isIntersecting));
+  });
+  // Wire up once the scene is in the document.
+  queueMicrotask(() => {
+    const target = options.listenOn ?? scene.parentElement ?? scene;
+    target.addEventListener('pointermove', onMove, { passive: true });
+    io.observe(scene);
+  });
+  return scene;
+}
+
+window.Kit = { pixelIcon, projectMarkSVG, createProjectMark, companyMarkSVG, emptyMarkSVG, markSpec, PIGMENTS, pixelNumberSVG, createStatusChip, createInstallBlock, pixelBurst, statePictureSVG, startPixelField, revealText, createFooterScene };
 })();
