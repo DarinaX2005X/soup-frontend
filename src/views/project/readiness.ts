@@ -1,6 +1,6 @@
 // The answer to the first question a visitor has: can I use this today, and how do I start.
 import { formatDate, timeSince, type Project, type StatusKind } from '../../data';
-import { dataText, h } from '../../dom';
+import { dataText, h, screenSignal } from '../../dom';
 import { createInstallBlock, createStatusChip } from '../../kit';
 
 /** The status word explained in one plain sentence. An unknown status gets an honest "not known" (unknownAnswer). */
@@ -48,7 +48,7 @@ function install(command: string): HTMLElement {
     'div',
     { class: 'pp-ready__install' },
     h('p', { class: 't-label t-quiet' }, 'To install it, paste this into a terminal:'),
-    createInstallBlock(command, 'Install command'),
+    createInstallBlock(command, 'Install command', { signal: screenSignal() }),
   );
 }
 

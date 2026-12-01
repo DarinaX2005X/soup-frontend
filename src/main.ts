@@ -1,7 +1,7 @@
 import './styles/main.css';
 import './shell/shell.css';
 import { findProject, loadSite, type LoadError, type Site } from './data';
-import { h, nextFrame, type View } from './dom';
+import { h, nextFrame, screenSignal, startScreen, type View } from './dom';
 import { startPixelField, startPointerLight, type PixelField } from './kit';
 import { startRouter, type Route } from './router';
 import { createEmptyGround, createFooter } from './shell/footer';
@@ -70,25 +70,27 @@ function startSite(site: Site): void {
 
   let firstRender = true;
   startRouter((route) => {
+    // What the screen on the page started lets go once this one has replaced it.
+    const endPrevious = startScreen();
     const view = renderRoute(site, route, firstRender);
     const draw = () => {
       show(view, company.name);
+      endPrevious();
       header.setHome(route.name === 'home');
     };
     if (firstRender) {
       draw();
       firstRender = false;
       // The footer, far down the page, comes after the first screen and the list are drawn.
-      // Then the page is marked as rendered for the gate script and tests.
+      // Then the page is marked as rendered for the gate script and tests. A footer that
+      // cannot be drawn is reported, and the page still counts as drawn.
       void (view.ready ?? Promise.resolve())
         .then(nextFrame)
-        .then(() => {
-          try {
-            app.after(createFooter(site));
-          } finally {
-            root.dataset.state = 'ready';
-            field?.redraw();
-          }
+        .then(() => app.after(createFooter(site)))
+        .catch(reportError)
+        .finally(() => {
+          root.dataset.state = 'ready';
+          field?.redraw();
         });
       return;
     }
@@ -102,34 +104,49 @@ function startSite(site: Site): void {
 }
 
 function showLoadError(error: LoadError): void {
+  const endPrevious = startScreen();
   createHeader(null);
-  const ground = createEmptyGround();
+  // The ground belongs to this screen: it goes, and stops watching, when the site comes.
+  const ground = createEmptyGround(screenSignal());
   app.after(ground);
   const view = renderLoadError(error, async () => {
     const again = await loadSite();
     if (!again.ok) return again.error;
     ground.remove();
-    startSite(again.site);
+    if (!start(again.site)) return null;
     settle({ kind: 'forward' }, app); // the button that had focus is gone; start at the heading
     return null;
   });
   show(view, '');
+  endPrevious();
   startField();
   root.dataset.state = 'error';
+}
+
+/** Draws the site; data it could not draw gets the error screen. True when the site is up. */
+function start(site: Site): boolean {
+  try {
+    startSite(site);
+    return true;
+  } catch (error) {
+    // Data the site could not draw: say so with a way to try again, never a frozen "Loading".
+    reportError(error);
+    document.querySelector('.site-footer')?.remove();
+    showLoadError('broken');
+    return false;
+  }
 }
 
 async function main(): Promise<void> {
   const skip = document.querySelector<HTMLAnchorElement>('.skip-link');
   if (skip) wireSkipLink(skip, app);
   const result = await loadSite();
-  if (!result.ok) return showLoadError(result.error);
-  try {
-    startSite(result.site);
-  } catch {
-    // Data the site could not draw: say so with a way to try again, never a frozen "Loading".
-    document.querySelector('.site-footer')?.remove();
-    showLoadError('broken');
-  }
+  if (!result.ok) showLoadError(result.error);
+  else start(result.site);
 }
 
-main();
+main().catch((error) => {
+  // Nothing may leave the page on "Loading" with no way on.
+  reportError(error);
+  if (!root.dataset.state) showLoadError('broken');
+});

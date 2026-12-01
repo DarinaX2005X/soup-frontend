@@ -39,8 +39,13 @@ function selectContents(node: Node): void {
   selection?.addRange(range);
 }
 
+export interface InstallBlockOptions {
+  /** When it aborts (the block's screen is gone), the block stops watching its size. */
+  signal?: AbortSignal;
+}
+
 /** <div class="install"> with "$", the command and a Copy button that answers "Copied". */
-export function createInstallBlock(command: string, label = 'Install command'): HTMLDivElement {
+export function createInstallBlock(command: string, label = 'Install command', options: InstallBlockOptions = {}): HTMLDivElement {
   const block = document.createElement('div');
   block.className = 'install';
   block.setAttribute('role', 'group');
@@ -66,7 +71,8 @@ export function createInstallBlock(command: string, label = 'Install command'): 
     code.classList.toggle('has-more-start', more > 1 && code.scrollLeft > 1);
   };
   code.addEventListener('scroll', edges, { passive: true });
-  if (typeof ResizeObserver === 'function') new ResizeObserver(edges).observe(code);
+  const sizeWatch = typeof ResizeObserver === 'function' ? new ResizeObserver(edges) : null;
+  sizeWatch?.observe(code);
 
   const button = document.createElement('button');
   button.type = 'button';
@@ -84,8 +90,7 @@ export function createInstallBlock(command: string, label = 'Install command'): 
   live.setAttribute('aria-live', 'polite');
 
   let timer = 0;
-  button.addEventListener('click', async () => {
-    const ok = await copyText(command);
+  const answer = (ok: boolean) => {
     window.clearTimeout(timer);
     if (ok) {
       button.dataset.state = 'done';
@@ -104,7 +109,18 @@ export function createInstallBlock(command: string, label = 'Install command'): 
       text.textContent = 'Copy';
       live.textContent = '';
     }, DONE_MS);
-  });
+  };
+  // copyText never rejects; anything the answer throws is reported like any other error.
+  button.addEventListener('click', () => void copyText(command).then(answer).catch(reportError));
+
+  options.signal?.addEventListener(
+    'abort',
+    () => {
+      sizeWatch?.disconnect();
+      window.clearTimeout(timer);
+    },
+    { once: true },
+  );
 
   block.append(prompt, code, button, live);
   return block;

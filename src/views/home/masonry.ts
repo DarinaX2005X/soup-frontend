@@ -49,10 +49,30 @@ function onResize(entries: ResizeObserverEntry[]): void {
   });
 }
 
-/** Stacks the cards of a list (ul > li > .card) without holes and keeps their "Read all" right. */
-export function masonry(list: HTMLElement): void {
-  if (typeof ResizeObserver !== 'function') return;
+// Screens whose end already lets their cards go.
+const tied = new WeakSet<AbortSignal>();
+
+/** Lets go of every card that is no longer on the page. */
+function releaseGone(): void {
+  for (const card of watched) {
+    if (card.isConnected) continue;
+    observer?.unobserve(card);
+    watched.delete(card);
+  }
+}
+
+/**
+ * Stacks the cards of a list (ul > li > .card) without holes and keeps their "Read all" right.
+ * When `signal` aborts (the screen of the list has been replaced), its cards are let go.
+ */
+export function masonry(list: HTMLElement, signal?: AbortSignal): void {
+  if (typeof ResizeObserver !== 'function' || signal?.aborted) return;
   observer ??= new ResizeObserver(onResize);
+  if (signal && !tied.has(signal)) {
+    tied.add(signal);
+    // The next screen is on the page by then: whatever is not is of this one.
+    signal.addEventListener('abort', releaseGone, { once: true });
+  }
   // Cards of lists that are gone (a filter rebuilt them) are let go.
   for (const card of watched) {
     if (shown.has(card) && !card.isConnected) {

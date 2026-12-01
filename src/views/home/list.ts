@@ -18,7 +18,7 @@ import {
   type Site,
   type StatusGroup,
 } from '../../data';
-import { dataText, h, nextFrame } from '../../dom';
+import { dataText, h, nextFrame, screenSignal, whenGone } from '../../dom';
 import { emptyMarkSVG, pixelIcon, statePictureSVG } from '../../kit';
 import { homeHref, parseHash } from '../../router';
 import { projectCard } from './card';
@@ -51,6 +51,8 @@ export interface ListOptions {
 
 export function renderProjectList(site: Site, listOptions: ListOptions = {}): ProjectList {
   const { projects } = site;
+  // Everything the list starts outside its own elements ends with the screen.
+  const signal = screenSignal();
   const byId = new Map(projects.map((p) => [p.id, p]));
   const options = filterOptions(projects);
   const showTools = projects.length >= TOOLS_FROM;
@@ -76,7 +78,7 @@ export function renderProjectList(site: Site, listOptions: ListOptions = {}): Pr
   const narrow = matchMedia('(max-width: 559px)');
   const fitPlaceholder = () => (search.placeholder = narrow.matches ? PLACEHOLDER.short : PLACEHOLDER.long);
   fitPlaceholder();
-  narrow.addEventListener('change', fitPlaceholder);
+  narrow.addEventListener('change', fitPlaceholder, { signal });
   const clearSearch = h(
     'button',
     { class: 'btn btn--quiet btn--icon', type: 'button', 'aria-label': 'Clear search' },
@@ -175,7 +177,7 @@ export function renderProjectList(site: Site, listOptions: ListOptions = {}): Pr
           ),
           facets.length > 0 && more,
         ),
-        options.statuses.length > 1 && chipLine(statusChips),
+        options.statuses.length > 1 && chipLine(statusChips, signal),
         facets.length > 0 && panel,
       )
     : null;
@@ -237,25 +239,31 @@ export function renderProjectList(site: Site, listOptions: ListOptions = {}): Pr
           action,
         ),
       );
+    } else if (progressive) {
+      return showGroupsSlowly(groupByStatus(shown));
     } else {
-      return showGroups(groupByStatus(shown), progressive);
+      showGroups(groupByStatus(shown));
+      return Promise.resolve();
     }
     building++;
     return Promise.resolve();
   }
 
-  // The groups with their cards. Progressively: the heads at once, the cards a few per frame,
-  // in reading order; a newer update ends an older build.
+  // The groups with their cards, all at once.
   let building = 0;
-  async function showGroups(groups: StatusGroup[], slowly: boolean): Promise<void> {
+  function showGroups(groups: StatusGroup[]): void {
+    building++;
+    const parts = groups.map((group, index) => groupSection(group, index, byId, signal));
+    for (const part of parts) part.fill(part.items);
+    results.replaceChildren(...parts.map((part) => part.section));
+    for (const part of parts) bar?.watch(part.section);
+  }
+
+  // Progressively: the heads at once, the cards a few per frame, in reading order. A newer
+  // update ends an older build, and so does the end of the screen.
+  async function showGroupsSlowly(groups: StatusGroup[]): Promise<void> {
     const token = ++building;
-    const parts = groups.map((group, index) => groupSection(group, index, byId));
-    if (!slowly) {
-      for (const part of parts) part.fill(part.items);
-      results.replaceChildren(...parts.map((part) => part.section));
-      for (const part of parts) bar?.watch(part.section);
-      return;
-    }
+    const parts = groups.map((group, index) => groupSection(group, index, byId, signal));
     results.replaceChildren();
     // Each frame takes cards while it has time: a card is laid out as soon as it is added, and
     // the frame stops after FRAME_BUDGET ms (at least one card), so a card in a rare script or
@@ -265,7 +273,7 @@ export function renderProjectList(site: Site, listOptions: ListOptions = {}): Pr
       for (let at = 0; at < part.items.length; at++) {
         if (!start || performance.now() - start > FRAME_BUDGET) {
           await nextFrame();
-          if (token !== building) return;
+          if (token !== building || signal.aborted) return;
           start = performance.now();
         }
         if (at === 0) {
@@ -281,7 +289,7 @@ export function renderProjectList(site: Site, listOptions: ListOptions = {}): Pr
   // The strip watches every group section that showGroups() puts on the page, so it exists
   // before the first drawing: a drawing at once (any visit to home after the first screen)
   // reaches bar.watch() before update() returns.
-  const bar = showTools ? listBar(tools!, search, results) : null;
+  const bar = showTools ? listBar(tools!, search, results, signal) : null;
 
   // A category or tag chosen in an earlier visit shows where it was chosen.
   if (filter.category || filter.tag) openPanel(true);
@@ -311,7 +319,7 @@ export function renderProjectList(site: Site, listOptions: ListOptions = {}): Pr
 const FRAME_BUDGET = 10;
 
 /** A group's section with its head; its cards go in with fill(), all at once or a few at a time. */
-function groupSection(group: StatusGroup, index: number, byId: Map<string, Project>) {
+function groupSection(group: StatusGroup, index: number, byId: Map<string, Project>, signal: AbortSignal) {
   const id = `home-group-${index}`;
   const cards = h('ul', { class: 'grid home-cards' });
   const section = h('section', { class: 'home-group', 'aria-labelledby': id, 'data-key': group.key }, groupHead(group, id), cards);
@@ -321,7 +329,7 @@ function groupSection(group: StatusGroup, index: number, byId: Map<string, Proje
     items: cardOrder(group.projects),
     fill(projects: Project[]) {
       cards.append(...projects.map((p) => h('li', p.featured ? { class: 'is-featured' } : {}, projectCard(p, parentOf(p)))));
-      masonry(cards);
+      masonry(cards, signal);
     },
   };
 }
@@ -332,7 +340,7 @@ function cardOrder(projects: Project[]): Project[] {
 }
 
 /** The readiness chips in one line; on a phone it scrolls sideways and fades where more chips wait. */
-function chipLine(chips: HTMLElement[]): HTMLElement {
+function chipLine(chips: HTMLElement[], signal: AbortSignal): HTMLElement {
   const line = h('div', { class: 'home-tools__chips' }, h('div', { class: 'home-tools__row', role: 'group', 'aria-label': 'Filter by readiness' }, chips));
   const edges = () => {
     const more = line.scrollWidth - line.clientWidth;
@@ -340,7 +348,11 @@ function chipLine(chips: HTMLElement[]): HTMLElement {
     line.classList.toggle('has-more-start', more > 1 && line.scrollLeft > 1);
   };
   line.addEventListener('scroll', edges, { passive: true });
-  if (typeof ResizeObserver === 'function') new ResizeObserver(edges).observe(line);
+  if (typeof ResizeObserver === 'function') {
+    const watch = new ResizeObserver(edges);
+    watch.observe(line);
+    whenGone(signal, () => watch.disconnect());
+  }
   return line;
 }
 
@@ -349,7 +361,7 @@ function chipLine(chips: HTMLElement[]): HTMLElement {
  * out of view: which readiness group is passing (on narrow screens, where the group heads scroll
  * away with their cards) and a button back to the search.
  */
-function listBar(tools: HTMLElement, search: HTMLInputElement, results: HTMLElement) {
+function listBar(tools: HTMLElement, search: HTMLInputElement, results: HTMLElement, signal: AbortSignal) {
   const pic = h('span', { class: 'home-bar__pic' });
   const name = h('span', { class: 'home-bar__name' });
   const count = h('span', { class: 'home-bar__count' });
@@ -394,6 +406,10 @@ function listBar(tools: HTMLElement, search: HTMLInputElement, results: HTMLElem
     { rootMargin: '0px 0px 100000px 0px' },
   );
   away.observe(tools);
+  whenGone(signal, () => {
+    groups.disconnect();
+    away.disconnect();
+  });
   return {
     element,
     away,

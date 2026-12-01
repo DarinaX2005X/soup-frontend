@@ -18,6 +18,8 @@ export interface FooterSceneOptions {
   walkers: Array<{ id: string; name: string }>;
   /** Where pointer movement is watched (default: the scene's parent once mounted). */
   listenOn?: HTMLElement;
+  /** When it aborts, the scene stops watching the pointer and the screen (it is being removed). */
+  signal?: AbortSignal;
 }
 
 const MAX_WALKERS = 5;
@@ -89,9 +91,18 @@ export function createFooterScene(options: FooterSceneOptions): HTMLElement {
   });
   // Wire up once the scene is in the document.
   queueMicrotask(() => {
+    if (options.signal?.aborted) return;
     const target = options.listenOn ?? scene.parentElement ?? scene;
     target.addEventListener('pointermove', onMove, { passive: true });
     io.observe(scene);
+    options.signal?.addEventListener(
+      'abort',
+      () => {
+        target.removeEventListener('pointermove', onMove);
+        io.disconnect();
+      },
+      { once: true },
+    );
   });
   return scene;
 }

@@ -65,9 +65,9 @@ function walkers(projects: Project[]): Project[] {
  * The scene's strip of pixel ground in the dawn, without a name, walkers or the footer's
  * block of text, for the screen where the data did not load: there is nothing to say there.
  */
-export function createEmptyGround(): HTMLElement {
+export function createEmptyGround(signal?: AbortSignal): HTMLElement {
   const slot = sceneSlot();
-  slot.append(createFooterScene({ walkers: [] }));
+  slot.append(createFooterScene({ walkers: [], signal }));
   return h('div', { class: 'site-footer site-footer--bare', 'aria-hidden': 'true' }, slot);
 }
 

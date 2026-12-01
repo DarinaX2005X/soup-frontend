@@ -61,17 +61,26 @@ export function renderLoadError(error: LoadError, onRetry: () => Promise<LoadErr
   const status = h('p', { class: 'message__status t-label', role: 'status' });
   const retry = h('button', { type: 'button', class: 'btn btn--primary' }, 'Try again');
 
-  retry.addEventListener('click', async () => {
-    if (retry.getAttribute('aria-disabled') === 'true') return;
-    retry.setAttribute('aria-disabled', 'true');
-    retry.textContent = 'Trying again…';
-    status.textContent = '';
-    const failed = await onRetry();
+  const answer = (failed: LoadError | null) => {
     if (!failed) return; // the site is being drawn instead of this screen
     text.textContent = LOAD_ERRORS[failed];
     retry.removeAttribute('aria-disabled');
     retry.textContent = 'Try again';
     status.textContent = 'Still not loaded. You can try again later.';
+  };
+  retry.addEventListener('click', () => {
+    if (retry.getAttribute('aria-disabled') === 'true') return;
+    retry.setAttribute('aria-disabled', 'true');
+    retry.textContent = 'Trying again…';
+    status.textContent = '';
+    // A try that fails in an unexpected way is reported, and the button comes back.
+    void onRetry()
+      .catch((error: unknown) => {
+        reportError(error);
+        return 'broken' as const;
+      })
+      .then(answer)
+      .catch(reportError);
   });
 
   return {

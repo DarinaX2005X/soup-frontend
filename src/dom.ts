@@ -46,6 +46,36 @@ export function dataLink(link: Link, attrs: Attrs = {}): HTMLElement {
   return dataText('a', link.label, { href: link.href, rel: 'noopener noreferrer', ...attrs });
 }
 
+// ---------- the lifetime of a screen ----------
+// Screens are drawn again on every route change, and a screen can start things that outlive
+// its elements: listeners on the window or on a media query, observers, timers, an animation
+// loop, a list still being built. Each of them ties itself to the signal of the screen being
+// built (screenSignal) and lets go when that signal aborts, which happens when the next screen
+// is on the page.
+
+let screen = new AbortController();
+
+/** The signal of the screen being built now; it aborts once another screen replaces it. */
+export function screenSignal(): AbortSignal {
+  return screen.signal;
+}
+
+/**
+ * Starts building a new screen. Returns the function that ends the previous one: call it once
+ * the new screen is on the page.
+ */
+export function startScreen(): () => void {
+  const previous = screen;
+  screen = new AbortController();
+  return () => previous.abort();
+}
+
+/** Runs `stop` when the screen of `signal` is gone (at once if it already is). */
+export function whenGone(signal: AbortSignal, stop: () => void): void {
+  if (signal.aborted) stop();
+  else signal.addEventListener('abort', stop, { once: true });
+}
+
 /**
  * The next frame, then a fresh task in it: work split this way lets the browser paint between
  * the pieces. A hidden tab (no frames) goes on after a moment.

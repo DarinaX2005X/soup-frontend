@@ -52,6 +52,9 @@ const REVEAL_MS = 760;
 /** The choice being shown or on its way. */
 let target: ThemeChoice = currentChoice();
 
+/** The switch on the page. */
+let shown: { render(): void; close(): void } | null = null;
+
 /**
  * Switches the theme with the pixel front growing out of `from` (the theme button). While
  * the previous switch is still growing, it ends that one and switches at once.
@@ -173,16 +176,19 @@ export function createThemeSwitch(): HTMLElement {
     event.preventDefault();
   });
 
-  // Another tab changed the choice.
-  addEventListener('storage', (event) => {
-    if (event.key !== STORAGE_KEY && event.key !== null) return;
-    const stored = event.newValue;
-    if (stored === 'light' || stored === 'dark') root.dataset.theme = stored;
-    else delete root.dataset.theme;
-    target = currentChoice();
-    render();
-  });
-
+  // A header drawn again (the data came on a second try) replaces the switch.
+  shown?.close();
+  shown = { render, close: () => close(false) };
   render();
   return host;
 }
+
+// Another tab changed the choice. One listener for the page, whichever switch is shown.
+addEventListener('storage', (event) => {
+  if (event.key !== STORAGE_KEY && event.key !== null) return;
+  const stored = event.newValue;
+  if (stored === 'light' || stored === 'dark') root.dataset.theme = stored;
+  else delete root.dataset.theme;
+  target = currentChoice();
+  shown?.render();
+});

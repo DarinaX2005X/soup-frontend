@@ -10,7 +10,8 @@
     "zip": "npm run build && node scripts/zip.mjs",
     "gate": "node scripts/gate.mjs",
     "lh": "node scripts/lh.mjs",
-    "serve": "node scripts/serve.mjs dist"
+    "serve": "node scripts/serve.mjs dist",
+    "sweep": "node scripts/sweep.mjs"
   },
   "devDependencies": {
     "fflate": "^0.8.3",

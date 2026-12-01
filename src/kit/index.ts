@@ -16,6 +16,7 @@ export type { IconName } from './icons';
 export { createStatusChip } from './statusChip';
 export type { StatusLike } from './statusChip';
 export { createInstallBlock } from './installBlock';
+export type { InstallBlockOptions } from './installBlock';
 export { startPixelField } from './pixelField';
 export type { PixelField, PixelFieldOptions } from './pixelField';
 export { attachPixelName, createPixelWordmark, fitName, heroFit } from './pixelName';

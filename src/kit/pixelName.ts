@@ -652,9 +652,11 @@ export function attachPixelName(el: HTMLElement, options: PixelNameOptions = {})
           }),
       )
     : connected;
-  void near.then(() => {
-    if (!stopped) fitNow();
-  });
+  void near
+    .then(() => {
+      if (!stopped) fitNow();
+    })
+    .catch(reportError);
   const loaded = new Promise<void>((resolve) => {
     const idle = () =>
       typeof window.requestIdleCallback === 'function' ? window.requestIdleCallback(() => resolve(), { timeout: 1200 }) : setTimeout(resolve, 200);
@@ -670,6 +672,11 @@ export function attachPixelName(el: HTMLElement, options: PixelNameOptions = {})
     })
     .then(() => {
       if (!stopped && el.isConnected) start();
+    })
+    .catch((error: unknown) => {
+      // The name stays plain text; the fault is still reported.
+      api.stop();
+      reportError(error);
     });
 
   const api: PixelName = {

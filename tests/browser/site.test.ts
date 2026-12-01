@@ -7,13 +7,19 @@
 //   4. a picture on another host is shown as a link (never loaded), a date that cannot be
 //      read is shown as it is;
 //   5. going home → project → home, by the address and by the back button, draws home without
-//      an error and the strip above the list still names the group scrolled to.
+//      an error and the strip above the list still names the group scrolled to;
+//   6. a screen lets go of what it started once the next one replaces it: no listeners on the
+//      window or document pile up with visits to home, no observer keeps watching removed
+//      elements, also when the address changes while the first list is still being built;
+//   7. site.json that comes on "Try again" draws the site as a normal load does, with nothing
+//      of the error screen left behind.
 // Any uncaught error on any page fails the test it happened in. Chromium reports an unhandled
 // promise rejection the same way (Playwright's "pageerror"), so a failed render that nobody
 // awaits fails too.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { chromium, type Browser, type Page } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
+import { installProbe } from '../../scripts/sweep-probe.mjs';
 
 let server: ViteDevServer;
 let browser: Browser;
@@ -23,7 +29,9 @@ let pageErrors: string[] = [];
 // The 40-project set of the gate (scripts/gen-sets.mjs), loaded in beforeAll.
 let fleet: SiteData;
 
-type SiteData = { schema?: number; company: object; projects: Array<{ id: string }> };
+type SiteData = { schema?: number; company: object; projects: Array<{ id: string; name?: string }> };
+/** What the probe (scripts/sweep-probe.mjs) counts on the page. */
+type Leaks = { listeners: Record<string, number>; detached: Record<string, number> };
 
 const project = (id: string, fields: Record<string, unknown> = {}) => ({ id, name: `Project ${id}`, summary: `What ${id} does.`, status: 'beta', ...fields });
 const many = Array.from({ length: 24 }, (_, i) => project(`p-${i}`, { status: ['released', 'beta', 'in_development', 'archived'][i % 4] }));
@@ -63,13 +71,20 @@ afterAll(async () => {
   await server?.close();
 });
 
-async function open(width = 1440, data: SiteData = DATA): Promise<{ page: Page; outside: string[]; errors: string[] }> {
+async function open(
+  width = 1440,
+  data: SiteData | (() => SiteData | null) = DATA,
+): Promise<{ page: Page; outside: string[]; errors: string[] }> {
   const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'no-preference' });
+  await context.addInitScript(installProbe, null);
   const outside: string[] = [];
   const errors: string[] = [];
   await context.route('**/*', (route) => {
     const url = new URL(route.request().url());
-    if (url.pathname.endsWith('/site.json')) return route.fulfill({ json: data });
+    if (url.pathname.endsWith('/site.json')) {
+      const json = typeof data === 'function' ? data() : data;
+      return json ? route.fulfill({ json }) : route.fulfill({ status: 404, body: 'Not found' });
+    }
     if (url.hostname !== '127.0.0.1') {
       outside.push(url.href);
       return route.abort();
@@ -93,6 +108,8 @@ async function showProject(page: Page, id: string): Promise<void> {
 async function setHash(page: Page, hash: string): Promise<void> {
   await page.evaluate((to) => (location.hash = to), hash);
 }
+
+const leaks = (page: Page): Promise<Leaks> => page.evaluate(() => (window as unknown as { __sweepLeaks(): Leaks }).__sweepLeaks());
 
 async function homeDrawn(page: Page, count: number): Promise<void> {
   await page.waitForFunction((n) => document.querySelector('#app > main.home') !== null && document.querySelectorAll('.home-results .home-card').length >= n, count);
@@ -238,5 +255,78 @@ describe('the site in a browser', () => {
       expect(errors, name).toEqual([]);
       await page.context().close();
     }
+  }, 60_000);
+
+  it('6. lets go of what a screen started once the next screen replaces it', async () => {
+    const { page, errors } = await open(390, fleet);
+    const cards = fleet.projects.length;
+    // A project with an install command, whose block watches its own size.
+    const id = encodeURIComponent(fleet.projects.find((p) => (p as { install?: string }).install)!.id);
+    // The address changes while the first list is still being built, card by card.
+    await page.goto(base);
+    await setHash(page, `#/projects/${id}`);
+    await page.waitForFunction(() => document.documentElement.dataset.state === 'ready');
+    await page.waitForTimeout(500);
+    expect((await leaks(page)).detached, 'observers left on the list left while it was built').toEqual({});
+
+    // The footer stays on every screen: its name is woken once, before counting.
+    await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+    await page.waitForTimeout(2000);
+    // Home and back, long enough on home for its name to start its pixels, and left from the
+    // list, scrolled down past the name (so the name is not running when its screen goes).
+    const trips = async (n: number) => {
+      for (let i = 0; i < n; i++) {
+        await setHash(page, '#/');
+        await homeDrawn(page, cards);
+        await page.waitForTimeout(1500);
+        await page.evaluate(() => window.scrollTo({ top: document.querySelector('.home-results')!.getBoundingClientRect().top + scrollY, behavior: 'instant' }));
+        await page.waitForTimeout(400);
+        await setHash(page, `#/projects/${id}`);
+        await page.waitForSelector('#app > main.pp');
+      }
+      await page.waitForTimeout(300);
+      return leaks(page);
+    };
+    const once = await trips(1);
+    const more = await trips(3);
+    expect(more.listeners, 'listeners on the window and document after 1 and after 4 visits to home').toEqual(once.listeners);
+    expect(more.detached, 'observers still watching elements of screens that are gone').toEqual({});
+    expect(errors).toEqual([]);
+    await page.context().close();
+  }, 60_000);
+
+  it('7. draws the site when site.json comes on "Try again", as a normal load does', async () => {
+    let served = false;
+    const { page, errors } = await open(390, () => (served ? DATA : null));
+    await page.goto(base);
+    await page.waitForFunction(() => document.documentElement.dataset.state === 'error');
+    served = true;
+    await page.locator('#app .message .btn').click();
+    await page.waitForFunction(() => document.documentElement.dataset.state === 'ready');
+    await homeDrawn(page, DATA.projects.length);
+    expect(await page.evaluate(() => [document.querySelectorAll('.site-header__theme').length, document.querySelectorAll('.site-footer').length, document.querySelectorAll('.site-footer--bare').length])).toEqual([1, 1, 0]);
+
+    // The same visit on the retried page and on one that loaded at once leaves the same listeners.
+    const visit = async (tab: Page) => {
+      await setHash(tab, '#/projects/p-1');
+      await tab.waitForSelector('#app > main.pp');
+      await tab.goBack();
+      await homeDrawn(tab, DATA.projects.length);
+      await tab.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+      await tab.waitForTimeout(1500);
+      await tab.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+      await tab.waitForTimeout(300);
+      return leaks(tab);
+    };
+    const retried = await visit(page);
+    const plain = await page.context().newPage();
+    await plain.goto(base);
+    await plain.waitForFunction(() => document.documentElement.dataset.state === 'ready');
+    await plain.waitForTimeout(1500);
+    const normal = await visit(plain);
+    expect(retried.listeners).toEqual(normal.listeners);
+    expect(retried.detached).toEqual({});
+    expect(errors).toEqual([]);
+    await page.context().close();
   }, 60_000);
 });

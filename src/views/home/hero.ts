@@ -7,7 +7,7 @@
 // (src/kit/pixelField.ts) reads the marks on this section: light around it, waves along its
 // bottom, a clear field under the text. The text reads the same without any of it.
 import { splitAbout, type Site } from '../../data';
-import { dataText, h } from '../../dom';
+import { dataText, h, screenSignal, whenGone } from '../../dom';
 import { attachPixelName, heroFit } from '../../kit';
 
 export function renderHero(site: Site, browse: () => void): HTMLElement {
@@ -29,7 +29,9 @@ export function renderHero(site: Site, browse: () => void): HTMLElement {
   // The kit sizes the name (a short one larger, a long one on a few lines) before it is
   // painted; where the letters come out too small to hold pixels it stays plain text.
   const title = dataText('h1', company.name, { id: 'home-title', class: 'hero-name', tabindex: '-1' });
-  attachPixelName(title, { variant: 'hero', fit: heroFit });
+  const name = attachPixelName(title, { variant: 'hero', fit: heroFit });
+  // Its listeners on the window, observers and animation loop end with the screen.
+  whenGone(screenSignal(), () => name.stop());
 
   return h(
     'section',
