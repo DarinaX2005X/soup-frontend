@@ -510,14 +510,18 @@ async function runSet(browser, run, base, data) {
     // By Back and Forward: home comes back where it was left.
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     await page.locator(`.home-results .card__link[href="${last.href}"]`).first().scrollIntoViewIfNeeded();
-    const leftAt = await page.evaluate(() => Math.round(scrollY));
+    // What the visitor sees: where the card just opened stands on the screen.
+    const cardTop = () =>
+      page.evaluate((href) => Math.round(document.querySelector(`.home-results .card__link[href="${CSS.escape(href)}"]`).closest('.card').getBoundingClientRect().top), last.href);
+    await settle(page, 200);
+    const leftAt = await cardTop();
     await toProject(last, 'click');
     await page.goBack();
     await onHome(page, cards);
     await settle(page, 400);
-    const backAt = await page.evaluate(() => Math.round(scrollY));
+    const backAt = await cardTop();
     // A few pixels are rounding of the layout (fonts, the name's size); a lost place is hundreds.
-    if (Math.abs(backAt - leftAt) > 8) record(run, run.step, 'return', `back to home, the page is at ${backAt} px, it was left at ${leftAt} px`);
+    if (Math.abs(backAt - leftAt) > 8) record(run, run.step, 'return', `back to home, the card just opened is at ${backAt} px on the screen, it was at ${leftAt} px`);
     await checkStrip(page, run, 'going back');
     await page.goForward();
     await onProject(page, last.name);
