@@ -24,7 +24,7 @@ The site reads `./site.json` next to `index.html` and uses hash routes (`#/` and
 
 - From the current trysoup.dev I kept the giant pixel name that scatters under the cursor: it suits Soup's style, so the first screen and the footer are built around it. I left out scenes that play on scroll: they slow scrolling and interrupt reading.
 - The first screen is only about the company: name, tagline and the opening of the about text.
-- Projects are grouped by readiness, starting with what you can use today. Each group explains its status in one plain sentence; every card shows the summary and audience without a click. Cards stack like bricks, so long lists have no gaps.
+- Projects are grouped by readiness, starting with what you can use today. Each group explains its status in one plain sentence; every card shows the summary and audience without a click. Ready projects get larger cards; archived ones shrink to rows.
 - Each project gets a pixel mark built from its id and name: forty unfamiliar projects stay easy to tell apart, and none leaves an empty box.
 - The theme changes in a pixel wave. Between pages it looked worse than I wanted and cost too much, so I removed it.
 
