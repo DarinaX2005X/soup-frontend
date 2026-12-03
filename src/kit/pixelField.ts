@@ -17,7 +17,8 @@
 //   of squares; a press sends out a ring like a drop on water. Over text and controls the ring
 //   and trail fade away, so they never sit under the words being read.
 //
-// It starts after the page is idle, draws about 20 frames a second (12 on phones), stops on a
+// It starts after the page is idle, draws about 20 frames a second (12 on phones) and every
+// frame while the page scrolls, so the waves stay on the first screen's edge; it stops on a
 // hidden tab and when its host is off screen, and under prefers-reduced-motion draws still
 // frames only. Colours come from --field-1 … --field-4 on the host, so both themes are designed
 // in CSS.
@@ -140,6 +141,10 @@ export function startPixelField(host: HTMLElement, options: PixelFieldOptions = 
   let palette: string[] = [];
   let width = 0;
   let height = 0;
+  // The screen height the waves are measured against. On a phone the window grows and shrinks
+  // while the address bar hides and comes back during a scroll; the waves keep the depth they
+  // got for this width instead of breathing with the bar.
+  let depthBase = 0;
   let cell = 12;
   let cols = 0;
   let rows = 0;
@@ -151,6 +156,7 @@ export function startPixelField(host: HTMLElement, options: PixelFieldOptions = 
   let horizon: Element[] = [];
   let soft: Element[] = [];
   let frame = 0;
+  let drawnAt = -1;
   let timer = 0;
   let raf = 0;
   let running = false;
@@ -179,8 +185,10 @@ export function startPixelField(host: HTMLElement, options: PixelFieldOptions = 
 
   function resize(): void {
     const rect = host.getBoundingClientRect();
-    width = Math.max(1, Math.round(rect.width));
+    const newWidth = Math.max(1, Math.round(rect.width));
     height = Math.max(1, Math.round(rect.height));
+    if (!depthBase || newWidth !== width || finePointer.matches) depthBase = height;
+    width = newWidth;
     cell = options.cell ?? (width < 640 ? 10 : 12);
     dpr = Math.min(2, window.devicePixelRatio || 1);
     cols = Math.ceil(width / cell);
@@ -210,6 +218,7 @@ export function startPixelField(host: HTMLElement, options: PixelFieldOptions = 
   }
 
   function render(now: number): void {
+    drawnAt = now;
     if (frame % 40 === 0) {
       collect();
       readPalette();
@@ -251,7 +260,7 @@ export function startPixelField(host: HTMLElement, options: PixelFieldOptions = 
 
     // The surface at the bottom of each loud region: a line of slow waves across the whole
     // width, the squares thickest right under the crest and thinning out below it.
-    const surfaceDepth = Math.max(90, Math.min(160, height * 0.16));
+    const surfaceDepth = Math.max(90, Math.min(160, depthBase * 0.16));
     const surfaceAt = (b: Box, x: number) =>
       b.bottom - surfaceDepth * (0.55 + 0.22 * Math.sin(x * 0.0052 + t * 0.42) + 0.14 * Math.sin(x * 0.0131 - t * 0.71) + 0.06 * Math.sin(x * 0.031 + t * 1.3));
 
@@ -457,7 +466,8 @@ export function startPixelField(host: HTMLElement, options: PixelFieldOptions = 
     if (!running) return;
     // While the page changes its theme (a view transition on <html>), the field holds still:
     // it was redrawn in the new colours at the start, and the change gets the whole frame.
-    if (!document.documentElement.dataset.transition) render(now);
+    // A frame already drawn for a scroll is not drawn twice.
+    if (!document.documentElement.dataset.transition && now !== drawnAt) render(now);
     // Phones get fewer frames: the field moves slowly, the battery matters more.
     timer = window.setTimeout(() => {
       raf = requestAnimationFrame(loop);
@@ -503,14 +513,19 @@ export function startPixelField(host: HTMLElement, options: PixelFieldOptions = 
   const onLeave = () => {
     pointer = null;
   };
-  // Under reduced motion the frame is still redrawn on scroll, so the field calms down as
-  // the first screen leaves; nothing travels.
+  // The canvas stands still while the page scrolls under it, but the waves belong to the
+  // bottom of the first screen: drawn only at the field's own slow pace, they would trail
+  // behind it and snap back every few frames, most visibly on a phone. So every frame of a
+  // scroll (or of a window resize, such as the address bar hiding) is drawn at once. Under
+  // reduced motion this is the only redraw, so the field calms down as the first screen
+  // leaves; nothing travels.
   let scrollQueued = false;
   const onScroll = () => {
-    if (!reduce.matches || scrollQueued) return;
+    if (scrollQueued || stopped || !width || !(running || reduce.matches)) return;
     scrollQueued = true;
     requestAnimationFrame((now) => {
       scrollQueued = false;
+      if (stopped || document.documentElement.dataset.transition || now === drawnAt) return;
       render(now);
     });
   };

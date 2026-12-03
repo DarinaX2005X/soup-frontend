@@ -19,7 +19,10 @@
 //      button it clicks);
 //  10. in WebKit, theme changes with the address changing while they grow, then resizes,
 //      never take the tab down (a theme change ended early under a new screen did, in about
-//      one tab in three, so the test runs eight).
+//      one tab in three, so the test runs eight);
+//  11. on a phone, the waves of the pixel field stay on the bottom edge of the first screen
+//      while the page scrolls and the window height changes as the address bar hides and
+//      comes back (drawn only at the field's slow pace, they trailed behind and snapped back).
 // Any uncaught error on any page fails the test it happened in. Chromium reports an unhandled
 // promise rejection the same way (Playwright's "pageerror"), so a failed render that nobody
 // awaits fails too.
@@ -419,4 +422,66 @@ describe('the site in a browser', () => {
       await engine.close();
     }
   }, 180_000);
+
+  it('11. keeps the waves on the edge of the first screen while a phone scrolls and its address bar hides', async () => {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+      deviceScaleFactor: 3,
+      reducedMotion: 'no-preference',
+    });
+    await context.route('**/site.json', (route) => route.fulfill({ json: DATA }));
+    const page = await context.newPage();
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    await page.goto(base);
+    await page.waitForSelector('canvas.pixel-field.is-on');
+    await page.waitForTimeout(800);
+    // Each frame scrolls 8 px and then reads where the row of largest squares is, against the
+    // bottom of the first screen, from the painted canvas.
+    const run = (frames: number, dy: number) =>
+      page.evaluate(
+        async ({ frames, dy }) => {
+          const hero = document.querySelector('.home-hero')!;
+          const canvas = document.querySelector<HTMLCanvasElement>('canvas.pixel-field')!;
+          const ctx = canvas.getContext('2d')!;
+          const offsets: number[] = [];
+          for (let i = 0; i < frames; i++) {
+            scrollBy(0, dy);
+            await new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
+            const bottom = hero.getBoundingClientRect().bottom;
+            const scale = canvas.width / parseFloat(canvas.style.width);
+            const top = Math.max(0, Math.floor((bottom - 280) * scale));
+            const end = Math.min(canvas.height, Math.ceil((bottom + 120) * scale));
+            const data = ctx.getImageData(0, top, canvas.width, end - top).data;
+            const rows: number[] = [];
+            for (let y = 0; y < end - top; y += Math.round(scale)) {
+              let sum = 0;
+              for (let x = 0; x < canvas.width; x++) sum += data[(y * canvas.width + x) * 4 + 3];
+              rows.push(sum);
+            }
+            let peak = 0;
+            let best = -1;
+            for (let r = 5; r < rows.length - 5; r++) {
+              let sum = 0;
+              for (let k = r - 5; k <= r + 5; k++) sum += rows[k];
+              if (sum > best) (best = sum), (peak = r);
+            }
+            offsets.push(top / scale + peak - bottom);
+          }
+          return offsets;
+        },
+        { frames, dy },
+      );
+    const offsets = [...(await run(20, 8))];
+    for (const [height, dy] of [[760, 8], [844, -8], [760, -8]] as const) {
+      const [, more] = await Promise.all([page.setViewportSize({ width: 390, height }), run(20, dy)]);
+      offsets.push(...more);
+    }
+    const mean = offsets.reduce((a, b) => a + b, 0) / offsets.length;
+    const spread = Math.sqrt(offsets.reduce((a, b) => a + (b - mean) ** 2, 0) / offsets.length);
+    // The waves themselves move a little; trailing the scroll moved them by tens of pixels.
+    expect(spread, `offsets of the waves from the first screen's bottom: ${offsets.map(Math.round).join(' ')}`).toBeLessThan(13);
+    await context.close();
+  }, 60_000);
 });
