@@ -480,8 +480,9 @@
 .card__link:focus-visible {
   outline: none;
 }
-/* Links and buttons inside a card stay clickable above the card link. */
-.card :is(a, button):not(.card__link) {
+/* Links and buttons inside a card stay clickable above the card link, and so does an install
+   block: its line scrolls and its command can be selected. */
+.card :is(a, button, .install):not(.card__link) {
   position: relative;
   z-index: 1;
 }

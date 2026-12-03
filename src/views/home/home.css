@@ -199,8 +199,7 @@
 /* ---------- The bar over a long list ----------
    Stays at the top of the window while the list scrolls by, once the search is out of view
    (list.ts): the readiness group passing and a way back to the search. It takes no room in the
-   page; it slides in from above. On wide screens the group heads stay in view by themselves,
-   so the bar keeps only the button, over the heads' column. */
+   page; it slides in from above. */
 .home-bar {
   position: sticky;
   top: 0;
@@ -269,47 +268,76 @@
   margin-inline-start: auto;
   padding-inline: var(--s-4);
 }
-@media (min-width: 1200px) {
-  .home-bar__inner {
-    --fill: transparent;
-    --edge: transparent;
-    right: auto;
-    width: calc(4 * (100% + var(--gap-grid)) / 12 - var(--gap-grid) - var(--s-5));
-    min-height: 0;
-    padding: 0;
-  }
-  .home-bar__group {
-    display: none;
-  }
-  .home-bar__search {
-    flex: 1;
-  }
-}
 
-/* ---------- Groups and cards ---------- */
+/* ---------- Groups ---------- */
 
 .home-results {
   display: flex;
   flex-direction: column;
   gap: var(--s-8);
 }
-
-.home-group__title {
-  scroll-margin-top: var(--s-5);
+.home-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+}
+@media (min-width: 1024px) {
+  .home-results {
+    gap: var(--s-9);
+  }
+  .home-group {
+    gap: var(--s-6);
+  }
 }
 
-/* The picture of the readiness beside its name, how many projects have it (always on the
-   line under the name), and one line on what it means for the reader. */
+/* The head of a group is a band across the whole width: a pause between the groups. The
+   picture of the readiness stands large on a strip of pixel ground (the footer's ground, the
+   same checker of the field's colours) and the field glows up from it (groupHead.ts). On a
+   phone the words go under the ground; wider, they stand on it beside the picture. */
 .home-group__head {
+  --pic-size: 72px;
+  --ground: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--s-4);
+}
+.home-group__stage {
+  position: relative;
   display: flex;
-  align-items: flex-start;
-  gap: var(--s-4);
-  margin-bottom: var(--space-heading);
+  align-items: flex-end;
+  padding-bottom: var(--ground);
+  /* The picture rises out of the ground (below), never shows under it. */
+  clip-path: inset(-100vh -100vw 0 -100vw);
+}
+/* The ground: a hairline over a checker of the field's colours, fading out to the far side. */
+.home-group__stage::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--ground);
+  background:
+    linear-gradient(var(--line) 0 0) top / 100% 2px no-repeat,
+    repeating-conic-gradient(var(--field-2) 0 25%, var(--field-1) 0 50%) 0 2px / 12px 12px;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(var(--pic-size) + 25%), transparent);
+  mask-image: linear-gradient(to right, #000 calc(var(--pic-size) + 25%), transparent);
+}
+.home-group__pic {
+  width: var(--pic-size);
+  height: var(--pic-size);
+}
+/* Where the field's dawn stands: the picture's own box. Nothing is drawn here. */
+.home-group__dawn {
+  position: absolute;
+  left: 0;
+  bottom: var(--ground);
+  width: var(--pic-size);
+  height: var(--pic-size);
+  pointer-events: none;
 }
 .home-group__text {
   display: flex;
   flex-direction: column;
-  gap: var(--s-1);
+  gap: var(--s-2);
   min-width: 0;
 }
 .home-group__line {
@@ -317,25 +345,97 @@
   flex-direction: column;
   min-width: 0;
 }
+/* One step under the title of the whole list ("All projects", the title role). */
+.home-group__title {
+  font-size: var(--heading-size);
+  line-height: var(--heading-lh);
+  letter-spacing: var(--heading-track);
+  font-weight: var(--w-strong);
+  scroll-margin-top: var(--s-5);
+}
 .home-group__meaning {
-  margin-top: var(--s-1);
+  max-width: var(--reading-max);
 }
 @media (min-width: 640px) {
   .home-group__head {
-    gap: var(--s-5);
+    --pic-size: 72px;
+    grid-template-columns: var(--pic-size) minmax(0, 1fr);
+    column-gap: var(--s-5);
+    align-items: end;
+  }
+  /* The ground runs under the words too; they stand on it beside the picture. */
+  .home-group__stage {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+  .home-group__text {
+    grid-area: 1 / 2 / 2 / 3;
+    padding-bottom: calc(var(--ground) + var(--s-4));
+  }
+}
+@media (min-width: 1024px) {
+  .home-group__head {
+    --pic-size: 96px;
+    column-gap: var(--s-5);
   }
 }
 
-/* One card size everywhere: the whole width on a phone, half of the cards' width from 720 px.
-   A card is as tall as its own text, and from two columns on the cards stack like bricks
-   (masonry.ts sets each one's span on rows of 4 px), so a short card never leaves a hole under
-   it. A featured card, and the only card of a group, takes the whole row: then its text stands
-   beside its head (the container query below), so the row never has an empty half. */
+/* The band comes alive: under the pointer the picture hops like a mark on a card, and as the
+   band scrolls into view the picture rises out of its ground in pixel steps (where the
+   browser can tie an animation to scrolling; elsewhere it simply stands). */
+@media (prefers-reduced-motion: no-preference) {
+  .home-group__head:hover .home-group__pic {
+    animation: hop 420ms steps(4, jump-none);
+  }
+  @supports (animation-timeline: view()) {
+    .home-group__pic {
+      animation: home-rise steps(6, jump-end) both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 100%;
+    }
+  }
+}
+@keyframes home-rise {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+/* A search or a filter: the heads step back to one line each, so what was found comes first. */
+.home-results.is-filtered {
+  gap: var(--s-7);
+}
+.home-results.is-filtered .home-group__head {
+  --pic-size: 48px;
+  grid-template-columns: var(--pic-size) minmax(0, 1fr);
+  column-gap: var(--s-4);
+  align-items: end;
+}
+.home-results.is-filtered .home-group__stage {
+  grid-area: 1 / 1 / 2 / -1;
+}
+.home-results.is-filtered .home-group__text {
+  grid-area: 1 / 2 / 2 / 3;
+  padding-bottom: calc(var(--ground) + var(--s-2));
+}
+.home-results.is-filtered .home-group__meaning {
+  display: none;
+}
+
+/* ---------- Cards ----------
+   Plain rows of a grid, read left to right, then down. Each tier has its own list (card.ts):
+   showcases one to a row, large cards two, cards three, rows one under another. A row that
+   would end with a lone card shares it out: the last card takes the whole row, or the last two
+   take half each, so no row is left with a hole. */
+
 .home-cards {
-  align-items: start;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-grid);
 }
 .home-cards > li {
-  grid-column: 1 / -1;
   display: flex;
   min-width: 0;
   container-type: inline-size;
@@ -343,6 +443,38 @@
 .home-cards > li > .card {
   flex: 1;
 }
+@media (min-width: 640px) {
+  .home-cards--large {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .home-cards--large > li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .home-cards--card {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .home-cards--card > li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 1024px) {
+  .home-cards--card {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .home-cards--card > li {
+    grid-column: span 2;
+  }
+  .home-cards--card > li:last-child:nth-child(3n + 1) {
+    grid-column: 1 / -1;
+  }
+  .home-cards--card > li:nth-last-child(2):nth-child(3n + 1),
+  .home-cards--card > li:last-child:nth-child(3n + 2) {
+    grid-column: span 3;
+  }
+}
+
 .home-card__body {
   display: flex;
   flex: 1;
@@ -350,60 +482,163 @@
   gap: var(--s-4);
   min-width: 0;
 }
-/* Two columns once a card can be at least about 300 px wide. */
-@media (min-width: 720px) {
-  .home-cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-rows: var(--s-1);
-    row-gap: 0;
-  }
-  .home-cards > li {
-    grid-column: auto;
-    padding-bottom: var(--gap-grid);
-  }
-  .home-cards > li:only-child,
-  .home-cards > li.is-featured {
-    grid-column: 1 / -1;
-  }
+.home-card__what,
+.home-card__who {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  min-width: 0;
 }
+/* The category and the tags close the card, at its foot when the row makes the card taller
+   (.card__foot in the kit). */
+.home-card__category {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-end: var(--s-2);
+  color: var(--ink-2);
+}
+.home-card__tags-more {
+  align-self: center;
+  margin: 0 0 0 var(--s-1);
+}
+
+.home-card__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--s-4);
+  min-width: 0;
+}
+
+/* A card as wide as a row (alone in it): its text stands beside its head. */
 @container (min-width: 600px) {
-  .home-card {
+  .home-card--card {
     flex-direction: row;
     gap: var(--s-6);
   }
-  .home-card > .card__head {
+  .home-card--card > .card__head {
     flex: 0 0 calc(40% - var(--s-6) / 2);
   }
 }
 
-/* Wide screens: the readiness stands in the first third and stays in view while its cards
-   pass; the cards fill the other two thirds, two to a row. Narrower, the head stands above
-   its cards and the cards take the whole width. */
-@media (min-width: 1200px) {
-  .home-group {
+/* ---------- Showcases and large cards: what can be used today ----------
+   Under the summary, what a visitor can do now: the install command on one line and the
+   project's main link, so on a phone they come right after what the project does, before
+   the details. */
+
+.home-card__act {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.home-card__act .install {
+  align-self: stretch;
+}
+.home-card__go {
+  max-width: 100%;
+}
+.home-card--showcase {
+  gap: var(--s-5);
+}
+
+/* Wide enough (a showcase, or a large card alone in its row), the card is two columns that
+   fill each other out whatever the project has: on the left who and what it is (the head)
+   with what can be done now under it; on the right what it does, who it is for, and the
+   category with the tags at the foot. Without actions the head stands alone beside the text,
+   like any wide card. */
+@container (min-width: 720px) {
+  .home-card--showcase,
+  .home-card--showcase :is(.mark, .mark-img) {
+    --mark-size: 108px;
+  }
+  :is(.home-card--showcase, .home-card--large) {
     display: grid;
-    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-    column-gap: var(--gap-grid);
-    align-items: start;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-rows: auto 1fr;
+    column-gap: var(--s-7);
   }
-  .home-group__head {
-    grid-column: 1 / span 4;
-    position: sticky;
-    /* Under the bar's button (see .home-bar). */
-    top: calc(var(--control-h) + 2 * var(--s-1) + var(--s-2) + var(--s-5));
-    flex-direction: column;
-    gap: var(--s-4);
-    margin-bottom: 0;
-    padding-inline-end: var(--s-5);
+  :is(.home-card--showcase, .home-card--large) > .card__head {
+    grid-area: 1 / 1;
   }
-  .home-group__pic {
-    width: 96px;
-    height: 96px;
+  :is(.home-card--showcase, .home-card--large) > .home-card__act {
+    grid-area: 2 / 1;
+    align-self: start;
   }
-  .home-cards {
-    grid-column: 5 / -1;
+  :is(.home-card--showcase, .home-card--large) > .home-card__text {
+    grid-area: 1 / 2 / 3 / 3;
   }
 }
+/* Narrower, the text opens up so the actions can stand right after the summary. */
+@container (max-width: 719px) {
+  :is(.home-card--showcase, .home-card--large) > .home-card__text {
+    display: contents;
+  }
+  :is(.home-card--showcase, .home-card--large) > .home-card__act {
+    order: 1;
+  }
+  :is(.home-card--showcase, .home-card--large) .home-card__who {
+    order: 2;
+  }
+  :is(.home-card--showcase, .home-card--large) .card__foot {
+    order: 3;
+  }
+}
+
+/* Cards three to a row stop a long summary sooner. */
+.home-card--card .card__summary.home-card__clamp:not(.is-open) {
+  -webkit-line-clamp: 6;
+}
+
+/* ---------- Rows: the archive and statuses without a word ----------
+   A calm line without a box: mark, name with its status, summary. Under the pointer (or with
+   keyboard focus) it turns into a card of the same material, so it still reads as something
+   to open. Its edge stands a little outside the line, so the words keep the list's left edge. */
+
+.home-cards--row {
+  gap: var(--s-2);
+}
+.card.home-card--row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: var(--s-4);
+  row-gap: var(--s-3);
+  margin-inline: calc(-1 * var(--s-3));
+  padding: var(--s-3);
+}
+.card.home-card--row:not(:hover, :has(.card__link:focus-visible)) {
+  background: none;
+}
+.home-card--row > .home-card__body {
+  grid-column: 2;
+  gap: var(--s-2);
+}
+.home-card--row .card__name {
+  font-size: var(--body-size);
+  line-height: var(--body-lh);
+  letter-spacing: 0;
+}
+.home-card--row .home-card__clamp:not(.is-open) {
+  -webkit-line-clamp: 3;
+}
+.home-card--row .card__audience {
+  font-size: inherit;
+  line-height: inherit;
+}
+@media (min-width: 768px) {
+  .card.home-card--row {
+    grid-template-columns: auto minmax(0, 18rem) minmax(0, 1fr);
+    column-gap: var(--s-5);
+  }
+  .home-card--row > .home-card__body {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+
+/* ---------- Parts of every card ---------- */
 
 /* A project the company puts forward: the word under its status, with a star, in the accent
    ink and without a plate, so it never reads as a readiness. */
@@ -415,7 +650,7 @@
 }
 
 /* Only text far longer than a card should hold stops: a summary after eight lines, the
-   audience after three. "Read all" under it (card.ts) opens the rest in place. */
+   audience after three (rows stop sooner). "Read all" under it (card.ts) opens the rest. */
 .home-card__clamp:not(.is-open) {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -438,20 +673,9 @@
   font-weight: var(--w-strong);
   transition: color var(--t-hover) var(--ease-out);
 }
-.home-card__tags-more {
-  align-self: center;
-  margin: 0 0 0 var(--s-1);
-}
 .home-card__more:hover {
   color: var(--accent-hover);
   background-image: linear-gradient(var(--accent) 0 0);
-}
-
-.home-card__category {
-  display: inline-flex;
-  align-items: center;
-  margin-inline-end: var(--s-2);
-  color: var(--ink-2);
 }
 
 .home-empty__mark {

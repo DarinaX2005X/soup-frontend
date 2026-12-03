@@ -1,65 +1,138 @@
 // One project in the list: what it does, who it is for, and whether it can be used today,
 // readable without opening it. The whole card opens the project page.
 //
-// Every card is the same object on the same grid: one width and a height that follows its
-// own text. The name is never cut. A summary or audience far longer than a card should hold
-// stops after a few lines, and a "Read all" button under it opens the rest in place
-// (masonry.ts decides where), so every word can still be read on the home page.
-//
-// A project the company puts forward (featured: a field of the data) comes first in its group,
-// takes the whole row, says "Featured" under its status and sets its name and summary larger
-// (.card--featured in the kit). No frame or shadow of its own: an outline means keyboard focus.
-import type { Project } from '../../data';
+// How much room a project gets follows how ready it is, so the eye lands first on what can be
+// used today (list.ts picks the tier):
+//   showcase  a project the company puts forward (featured) in a group that can be used or
+//             tried: the whole row, its mark large and its summary in the lead role; what a
+//             visitor can do now (the install command and its main link) stands under its
+//             name, its category and tags at the foot of its text;
+//   large     the other projects that are ready to use: the same parts, two to a row;
+//   card      projects in beta and in development: mark, name, status, summary, audience, and
+//             the category with the tags at the foot, three to a row;
+//   row       archived projects and statuses the site has no word for: a calm line without a
+//             box (mark, name, status, summary, audience) that becomes a card under the pointer.
+// The name is never cut. A summary or audience far longer
+// than its place stops after a few lines, and a "Read all" button under it opens the rest in
+// place (clamps.ts decides where), so every word can still be read on the home page.
+import type { Link, Project } from '../../data';
 import { dataText, h } from '../../dom';
-import { createStatusChip, pixelIcon } from '../../kit';
+import { createInstallBlock, createStatusChip, linkIconName, linkIconSVG, pixelIcon } from '../../kit';
 import { projectHref } from '../../router';
 import { kitNode, projectIcon } from './parts';
 
-export function projectCard(p: Project, parent: Project | null): HTMLElement {
+export type Tier = 'showcase' | 'large' | 'card' | 'row';
+
+// The mark's size class; the showcase takes the kit's default (72 px), which home.css enlarges
+// on wide screens.
+const MARK: Record<Tier, string> = { showcase: '', large: 'mark--m', card: 'mark--m', row: 'mark--s' };
+
+export function projectCard(p: Project, parent: Project | null, tier: Tier, signal?: AbortSignal): HTMLElement {
   const summary = p.summary || p.tagline;
-  // A tag that only repeats the category adds nothing next to it.
-  const tags = p.tags.filter((tag) => tag.toLocaleLowerCase() !== p.category.toLocaleLowerCase());
   // A note like "Part of Soup CLI, in beta" already names the parent: the name in it
   // becomes the link instead of a second line that says the same.
   const noteNamesParent = Boolean(parent && findName(p.statusNote, parent.name) >= 0);
-  return h(
-    'article',
-    { class: `card home-card${p.featured ? ' card--featured' : ''}` },
-    h(
-      'div',
-      { class: 'card__head' },
-      projectIcon(p, 'mark--m'),
+  const titles = h(
+    'div',
+    { class: 'card__titles' },
+    h('h4', { class: 'card__name' }, dataText('a', p.name, { class: 'card__link', href: projectHref(p.id) })),
+    h('div', { class: 'status-line' }, createStatusChip(p.status), p.statusNote && statusNote(p.statusNote, noteNamesParent ? parent : null)),
+    parent && !noteNamesParent && h('p', { class: 'home-card__part t-label t-quiet' }, 'Part of ', parentLink(parent)),
+    p.featured && h('p', { class: 'home-card__featured t-label t-strong' }, kitNode(pixelIcon('star')), 'Featured'),
+  );
+  const audience = p.audience && [h('b', {}, 'For '), dataText('span', p.audience)];
+  const classes = `card home-card home-card--${tier}${tier === 'showcase' ? ' card--featured' : ''}`;
+
+  if (tier === 'row') {
+    // A row says it in one paragraph: what the project does, then who it is for, so a long
+    // text stops once, with one "Read all". The mark stands apart from the name, so the names
+    // and the summaries of the rows each start on one line, like a table without its rules.
+    const body =
+      (summary || audience) &&
       h(
         'div',
-        { class: 'card__titles' },
-        h('h4', { class: 'card__name' }, dataText('a', p.name, { class: 'card__link', href: projectHref(p.id) })),
+        { class: 'home-card__body' },
         h(
-          'div',
-          { class: 'status-line' },
-          createStatusChip(p.status),
-          p.statusNote && statusNote(p.statusNote, noteNamesParent ? parent : null),
+          'p',
+          { class: 'card__summary home-card__clamp' },
+          summary && dataText('span', summary),
+          summary && audience && ' ',
+          audience && h('span', { class: 'card__audience' }, audience),
         ),
-        parent &&
-          !noteNamesParent &&
-          h('p', { class: 'home-card__part t-label t-quiet' }, 'Part of ', parentLink(parent)),
-        p.featured && h('p', { class: 'home-card__featured t-label t-strong' }, kitNode(pixelIcon('star')), 'Featured'),
-      ),
-    ),
-    // The text of the card; on a card that spans the row it stands beside the head.
-    (summary || p.audience || p.category || tags.length > 0) &&
+      );
+    return h('article', { class: classes }, projectIcon(p, MARK[tier]), titles, body);
+  }
+
+  // The head, the text (what it does, who it is for, and the category with the tags at the
+  // foot), then what can be done with it now. On a wide card (home.css) the actions stand under
+  // the head and the text beside them; on a narrow one they come right after what the project
+  // does, before the details. Each text has its own box, so its "Read all" stays with it.
+  const foot = footOf(p);
+  const text =
+    (summary || audience || foot) &&
     h(
       'div',
-      { class: 'home-card__body' },
-      summary && dataText('p', summary, { class: 'card__summary home-card__clamp' }),
-      p.audience && h('p', { class: 'card__audience home-card__clamp home-card__clamp--short' }, h('b', {}, 'For '), dataText('span', p.audience)),
-      (p.category || tags.length > 0) &&
-        h(
-          'div',
-          { class: 'card__foot' },
-          p.category && dataText('span', p.category, { class: 'home-card__category t-label t-strong' }),
-          tagList(tags),
-        ),
-    ),
+      { class: 'home-card__text' },
+      summary && h('div', { class: 'home-card__what' }, dataText('p', summary, { class: 'card__summary home-card__clamp' })),
+      audience && h('div', { class: 'home-card__who' }, h('p', { class: 'card__audience home-card__clamp home-card__clamp--short' }, audience)),
+      foot,
+    );
+  return h(
+    'article',
+    { class: classes },
+    h('div', { class: 'card__head' }, projectIcon(p, MARK[tier]), titles),
+    text,
+    tier === 'showcase' || tier === 'large' ? actionsOf(p, signal) : null,
+  );
+}
+
+/**
+ * What a visitor can do with the project now: the command that installs it and the project's
+ * main link. Null when the data has neither. The command is offered only for a project that
+ * can be used or tried.
+ */
+function actionsOf(p: Project, signal?: AbortSignal): HTMLElement | null {
+  const install = (p.status.kind === 'released' || p.status.kind === 'beta') && p.install ? p.install : '';
+  const link = p.links.find((l) => l.href);
+  if (!install && !link) return null;
+  return h('div', { class: 'home-card__act' }, install && createInstallBlock(install, 'Install command', { signal }), link && mainLink(link));
+}
+
+// A tag that only repeats the category adds nothing next to it. A card shows a few tags; the
+// others are one press away, so twelve long tags do not turn the card into a column of plates.
+const TAGS_SHOWN = 4;
+
+/** The category and the tags, at the foot of the card. Null when the project has neither. */
+function footOf(p: Project): HTMLElement | null {
+  const tags = p.tags.filter((tag) => tag.toLocaleLowerCase() !== p.category.toLocaleLowerCase());
+  if (!p.category && tags.length === 0) return null;
+  return h('div', { class: 'card__foot' }, p.category && dataText('span', p.category, { class: 'home-card__category t-label t-strong' }), tagList(tags));
+}
+
+function tagList(tags: string[]): HTMLElement[] {
+  const plates = tags.map((tag) => dataText('span', tag, { class: 'tag' }));
+  if (plates.length <= TAGS_SHOWN + 1) return plates;
+  const rest = plates.slice(TAGS_SHOWN);
+  for (const plate of rest) plate.hidden = true;
+  const label = `${rest.length} more tags`;
+  const more = h('button', { class: 'home-card__more home-card__tags-more', type: 'button', 'aria-expanded': 'false' }, label);
+  more.addEventListener('click', () => {
+    const open = more.getAttribute('aria-expanded') !== 'true';
+    for (const plate of rest) plate.hidden = !open;
+    more.setAttribute('aria-expanded', String(open));
+    more.textContent = open ? 'Fewer tags' : label;
+  });
+  return [...plates, more];
+}
+
+/** The project's main link: its own icon, its label from the data and the mark of a link out. */
+function mainLink(link: Link): HTMLElement {
+  return h(
+    'a',
+    { class: 'btn btn--secondary home-card__go', href: link.href, rel: 'noopener noreferrer' },
+    kitNode(linkIconSVG(linkIconName(link.kind, link.href), 'icon')),
+    dataText('span', link.label),
+    kitNode(pixelIcon('external')),
   );
 }
 
@@ -82,26 +155,6 @@ export function applyClamps(measured: Array<{ text: HTMLElement; over: boolean }
     if (over && !button) text.after(readAll(text));
     if (!over && button) button.remove();
   }
-}
-
-// A card shows a few tags; the others are one press away, so twelve long tags do not turn
-// the card into a column of plates.
-const TAGS_SHOWN = 4;
-
-function tagList(tags: string[]): HTMLElement[] {
-  const plates = tags.map((tag) => dataText('span', tag, { class: 'tag' }));
-  if (plates.length <= TAGS_SHOWN + 1) return plates;
-  const rest = plates.slice(TAGS_SHOWN);
-  for (const plate of rest) plate.hidden = true;
-  const label = `${rest.length} more tags`;
-  const more = h('button', { class: 'home-card__more home-card__tags-more', type: 'button', 'aria-expanded': 'false' }, label);
-  more.addEventListener('click', () => {
-    const open = more.getAttribute('aria-expanded') !== 'true';
-    for (const plate of rest) plate.hidden = !open;
-    more.setAttribute('aria-expanded', String(open));
-    more.textContent = open ? 'Fewer tags' : label;
-  });
-  return [...plates, more];
 }
 
 function readAll(text: HTMLElement): HTMLButtonElement {

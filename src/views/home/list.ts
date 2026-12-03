@@ -17,13 +17,14 @@ import {
   type ProjectFilter,
   type Site,
   type StatusGroup,
+  type StatusKind,
 } from '../../data';
 import { dataText, h, nextFrame, screenSignal, whenGone } from '../../dom';
 import { emptyMarkSVG, pixelIcon, statePictureSVG } from '../../kit';
 import { homeHref, parseHash } from '../../router';
-import { projectCard } from './card';
+import { projectCard, type Tier } from './card';
+import { watchClamps } from './clamps';
 import { groupHead } from './groupHead';
-import { masonry } from './masonry';
 import { kitNode, prefersLessMotion, projectCount } from './parts';
 
 type Filter = Required<ProjectFilter>;
@@ -228,6 +229,13 @@ export function renderProjectList(site: Site, listOptions: ListOptions = {}): Pr
     showing.textContent = filtered ? `Showing ${shown.length} of ${projectCount(projects.length)}. ${describe(filter, options)}`.trim() : '';
     showingLine.classList.toggle('is-idle', !filtered);
     clearAll.hidden = !filtered;
+    // A search or a filter is a question: the answer comes first, so the group heads step
+    // back to a line each (home.css) and the found projects move up.
+    results.classList.toggle('is-filtered', filtered);
+    // Whatever the cards of the last drawing started (an install block watching its size)
+    // ends with that drawing.
+    pass.abort();
+    pass = new AbortController();
 
     if (projects.length === 0) {
       results.replaceChildren(emptyState('No projects are listed yet', 'Projects will appear here once they are added.'));
@@ -256,9 +264,11 @@ export function renderProjectList(site: Site, listOptions: ListOptions = {}): Pr
 
   // The groups with their cards, all at once.
   let building = 0;
+  let pass = new AbortController();
+  whenGone(signal, () => pass.abort());
   function showGroups(groups: StatusGroup[]): void {
     building++;
-    const parts = groups.map((group, index) => groupSection(group, index, byId, signal));
+    const parts = groups.map((group, index) => groupSection(group, index, byId, pass.signal));
     for (const part of parts) part.fill(part.items);
     results.replaceChildren(...parts.map((part) => part.section));
     for (const part of parts) bar?.watch(part.section);
@@ -268,7 +278,7 @@ export function renderProjectList(site: Site, listOptions: ListOptions = {}): Pr
   // update ends an older build, and so does the end of the screen.
   async function showGroupsSlowly(groups: StatusGroup[]): Promise<void> {
     const token = ++building;
-    const parts = groups.map((group, index) => groupSection(group, index, byId, signal));
+    const parts = groups.map((group, index) => groupSection(group, index, byId, pass.signal));
     results.replaceChildren();
     // Each frame takes cards while it has time: a card is laid out as soon as it is added, and
     // the frame stops after FRAME_BUDGET ms (at least one card), so a card in a rare script or
@@ -309,7 +319,8 @@ export function renderProjectList(site: Site, listOptions: ListOptions = {}): Pr
       'div',
       // The field clears around the heading, which stands where the first screen's light ends.
       { class: 'home-list__intro', 'data-field': 'calm' },
-      h('h2', { class: 't-heading', id: 'projects-title' }, projects.length === 1 ? 'The project' : 'All projects'),
+      // The title of the whole list stands above the titles of its groups.
+      h('h2', { class: 't-title', id: 'projects-title' },projects.length === 1 ? 'The project' : 'All projects'),
       groupByStatus(projects).length > 1 && h('p', { class: 't-lead t-quiet t-reading' }, 'Grouped by how ready they are to use, the most ready first.'),
     ),
     tools,
@@ -323,23 +334,59 @@ export function renderProjectList(site: Site, listOptions: ListOptions = {}): Pr
 // Time a frame of a progressive first drawing may spend adding cards, in ms.
 const FRAME_BUDGET = 10;
 
-/** A group's section with its head; its cards go in with fill(), all at once or a few at a time. */
+/**
+ * A group's section with its head; its cards go in with fill(), all at once or a few at a time.
+ * Each tier of card has its own list, put in the section when its first card arrives, so a
+ * group never holds an empty list. `signal` ends with the drawing the cards belong to.
+ */
 function groupSection(group: StatusGroup, index: number, byId: Map<string, Project>, signal: AbortSignal) {
   const id = `home-group-${index}`;
-  const cards = h('ul', { class: 'grid home-cards' });
-  const section = h('section', { class: 'home-group', 'aria-labelledby': id, 'data-key': group.key }, groupHead(group, id), cards);
+  const section = h(
+    'section',
+    { class: `home-group home-group--${group.kind}`, 'aria-labelledby': id, 'data-key': group.key },
+    groupHead(group, id),
+  );
   const parentOf = (p: Project) => (p.parentId ? byId.get(p.parentId) ?? null : null);
+  const lists = new Map<Tier, HTMLElement>();
+  const listOf = (tier: Tier) => {
+    let list = lists.get(tier);
+    if (!list) {
+      list = h('ul', { class: `home-cards home-cards--${tier}` });
+      lists.set(tier, list);
+      section.append(list);
+    }
+    return list;
+  };
   return {
     section,
     items: cardOrder(group.projects),
     fill(projects: Project[]) {
-      cards.append(...projects.map((p) => h('li', p.featured ? { class: 'is-featured' } : {}, projectCard(p, parentOf(p)))));
-      masonry(cards, signal);
+      const cards = projects.map((p) => {
+        const tier = tierOf(p, group.kind);
+        const card = projectCard(p, parentOf(p), tier, signal);
+        listOf(tier).append(h('li', {}, card));
+        return card;
+      });
+      watchClamps(cards, signal);
     },
   };
 }
 
-/** Featured projects first, then the others with each child right after its parent. */
+/**
+ * How much room a project gets, by how ready its group is: the company's featured projects in
+ * a group that can be used or tried are showcases, the rest of what is ready to use are large
+ * cards, beta and in development ordinary cards, and the archive and unknown statuses rows.
+ */
+function tierOf(p: Project, kind: StatusKind): Tier {
+  if (kind === 'archived' || kind === 'other') return 'row';
+  if (p.featured) return 'showcase';
+  return kind === 'released' ? 'large' : 'card';
+}
+
+/**
+ * Featured projects first, then the others with each child right after its parent. Read row by
+ * row, left to right: the grid keeps this order on every width.
+ */
 function cardOrder(projects: Project[]): Project[] {
   return [...projects.filter((p) => p.featured), ...nestChildren(projects.filter((p) => !p.featured))];
 }
@@ -363,8 +410,8 @@ function chipLine(chips: HTMLElement[], signal: AbortSignal): HTMLElement {
 
 /**
  * A slim bar that stays at the top of the window while the list scrolls by, once the search is
- * out of view: which readiness group is passing (on narrow screens, where the group heads scroll
- * away with their cards) and a button back to the search.
+ * out of view: which readiness group is passing (its head has scrolled away above its cards)
+ * and a button back to the search.
  */
 function listBar(tools: HTMLElement, search: HTMLInputElement, results: HTMLElement, signal: AbortSignal) {
   const pic = h('span', { class: 'home-bar__pic' });

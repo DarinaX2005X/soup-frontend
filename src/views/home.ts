@@ -4,7 +4,7 @@ import type { Site } from '../data';
 import { h, type View } from '../dom';
 import { renderHero } from './home/hero';
 import { renderProjectList } from './home/list';
-import { layoutCardsNow } from './home/masonry';
+import { layoutCardsNow } from './home/clamps';
 import { prefersLessMotion } from './home/parts';
 import './home/home.css';
 

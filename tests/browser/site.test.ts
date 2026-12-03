@@ -124,8 +124,7 @@ async function homeDrawn(page: Page, count: number): Promise<void> {
 
 /**
  * Scrolls into a group, past its head when it is tall enough (so the search above the list is
- * out of view), and checks that the strip shows that group. The strip names the group only on
- * screens narrower than 1200 px.
+ * out of view), and checks that the strip shows that group.
  */
 async function expectStripShows(page: Page, index: number): Promise<void> {
   const title = await page.evaluate((i) => {
